@@ -51,6 +51,7 @@ export interface Contrato {
   numero: string;
   cliente_id: number;
   tipo_contrato: string;
+  periodicidad_cuota?: string | null;
   total: string;
   forma_pago: string;
   no_facturado?: boolean;

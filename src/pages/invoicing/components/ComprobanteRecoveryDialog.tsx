@@ -48,6 +48,7 @@ interface Props {
 }
 
 const editableStates = ["E", "X", "I", "V"];
+const formatCorrelativo = (value: string) => value.replace(/\D/g, "").slice(0, 8).padStart(8, "0");
 
 export function ComprobanteRecoveryDialog({
   open,
@@ -71,7 +72,7 @@ export function ComprobanteRecoveryDialog({
       }),
       tipo_documento: comprobante.tipo_documento,
       serie: comprobante.serie,
-      correlativo: comprobante.correlativo,
+      correlativo: formatCorrelativo(comprobante.correlativo),
       moneda: comprobante.moneda,
       forma_pago: "C",
       fecha_emision: comprobante.fecha_emision,
@@ -140,7 +141,10 @@ export function ComprobanteRecoveryDialog({
 
     setSaving(true);
     try {
-      await actualizarComprobante(comprobante.id, form);
+      await actualizarComprobante(comprobante.id, {
+        ...form,
+        correlativo: formatCorrelativo(form.correlativo),
+      });
       if (resend) {
         await emitirComprobante(comprobante.id);
         successToast("Factura corregida y aceptada por el facturador.");
@@ -354,7 +358,14 @@ export function ComprobanteRecoveryDialog({
             </div>
             <div className="space-y-1.5">
               <Label>Correlativo</Label>
-              <Input type="number" min="1" value={form.correlativo} onChange={(event) => setForm({ ...form, correlativo: Number(event.target.value) })} />
+              <Input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                value={form.correlativo}
+                onChange={(event) => setForm({ ...form, correlativo: event.target.value.replace(/\D/g, "").slice(0, 8) })}
+                onBlur={() => setForm((current) => current ? { ...current, correlativo: formatCorrelativo(current.correlativo) } : current)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label>Fecha</Label>

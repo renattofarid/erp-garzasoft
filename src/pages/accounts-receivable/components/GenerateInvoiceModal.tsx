@@ -40,8 +40,8 @@ interface GenerateInvoiceModalProps {
 
 interface CorrelativoData {
   serie: string;
-  ultimo_correlativo: number;
-  siguiente_correlativo: number;
+  ultimo_correlativo: string;
+  siguiente_correlativo: string;
   facturador?: {
     id?: number;
     modo?: string;
@@ -49,6 +49,8 @@ interface CorrelativoData {
     razon_social?: string;
   };
 }
+
+const formatCorrelativo = (value: string | number) => String(value).replace(/\D/g, "").slice(0, 8).padStart(8, "0");
 
 interface SistemaDetalleFactura {
   contrato_producto_modulo_id: number;
@@ -168,7 +170,7 @@ export function GenerateInvoiceModal({
       if (requestId !== correlativoRequestId.current) return;
       setCorrelativoInfo(info);
       setSistemaSerie(info.serie || serieNormalizada);
-      setSistemaCorrelativo(String(info.siguiente_correlativo || 1));
+      setSistemaCorrelativo(formatCorrelativo(info.siguiente_correlativo || "00000001"));
     } catch {
       if (requestId === correlativoRequestId.current) {
         setCorrelativoInfo(null);
@@ -238,7 +240,8 @@ export function GenerateInvoiceModal({
   const handleSubmitManual = async () => {
     if (!cuota) return;
 
-    if (!manualSerie || !manualCorrelativo) {
+    const correlativoFormateado = formatCorrelativo(manualCorrelativo);
+    if (!manualSerie || !manualCorrelativo || correlativoFormateado === "00000000") {
       errorToast("Ingrese la serie y el correlativo de la factura.");
       return;
     }
@@ -248,7 +251,7 @@ export function GenerateInvoiceModal({
       const formData = new FormData();
       formData.append("modo", "manual");
       formData.append("serie", manualSerie.toUpperCase());
-      formData.append("correlativo", manualCorrelativo);
+      formData.append("correlativo", correlativoFormateado);
       formData.append("fecha_emision", manualFechaEmision);
       formData.append("monto_total", manualMontoTotal);
       if (manualInvoice) {
@@ -386,7 +389,9 @@ export function GenerateInvoiceModal({
                   <Hash className="h-3.5 w-3.5 text-muted-foreground" /> Correlativo a Generar
                 </Label>
                 <Input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
                   value={sistemaCorrelativo}
                   readOnly
                   className="h-9 font-mono text-xs font-bold text-emerald-600"
@@ -529,11 +534,14 @@ export function GenerateInvoiceModal({
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Correlativo</Label>
                 <Input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
                   value={manualCorrelativo}
-                  onChange={(e) => setManualCorrelativo(e.target.value)}
+                  onChange={(e) => setManualCorrelativo(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  onBlur={() => setManualCorrelativo((current) => current ? formatCorrelativo(current) : current)}
                   className="h-9 font-mono text-xs font-bold text-foreground"
-                  placeholder="15440"
+                  placeholder="00015440"
                 />
               </div>
 

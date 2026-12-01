@@ -225,7 +225,7 @@ export function parseInvoicePdfTextItems(items: PdfTextItem[]): InvoicePdfData {
   return {
     tipoDocumento: numberMatch[1].toUpperCase().startsWith("B") ? "B" : "F",
     serie: numberMatch[1].toUpperCase(),
-    correlativo: String(Number(numberMatch[2])),
+    correlativo: String(Number(numberMatch[2])).padStart(8, "0"),
     fechaEmision: date,
     rucEmisor: issuerRuc,
     emisor: issuerName,

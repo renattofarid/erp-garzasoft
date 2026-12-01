@@ -50,6 +50,7 @@ export default function ProductEditPage({
     modulos: data.modulos.map((modulo) => ({
       nombre: modulo.nombre,
       descripcion_contrato: modulo.descripcion_contrato ?? "",
+      descripcion_comprobante: modulo.descripcion_comprobante ?? "",
       precio_mensual: modulo.precio_mensual ?? modulo.precio_unitario,
       precio_anual: modulo.precio_anual ?? modulo.precio_unitario,
     })),

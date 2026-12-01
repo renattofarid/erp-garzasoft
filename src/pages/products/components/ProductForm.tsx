@@ -56,7 +56,7 @@ export const ProductForm = ({
       nombre: "",
       tipo: "servicio",
       descripcion: "",
-      modulos: [{ nombre: "", descripcion_contrato: "", precio_mensual: 0, precio_anual: 0 }],
+      modulos: [{ nombre: "", descripcion_contrato: "", descripcion_comprobante: "", precio_mensual: 0, precio_anual: 0 }],
       ...defaultValues,
     },
     mode: "onChange",
@@ -290,7 +290,7 @@ export const ProductForm = ({
               <Button
                 type="button"
                 size="icon"
-                onClick={() => append({ nombre: "", descripcion_contrato: "", precio_mensual: 0, precio_anual: 0 })}
+                onClick={() => append({ nombre: "", descripcion_contrato: "", descripcion_comprobante: "", precio_mensual: 0, precio_anual: 0 })}
               >
                 <Plus className="w-4 h-4" />
               </Button>
@@ -405,6 +405,29 @@ export const ProductForm = ({
                             value={field.value ?? ""}
                           />
                         </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="col-span-12 pl-0 md:col-span-11 md:col-start-2">
+                  <FormField
+                    control={form.control}
+                    name={`modulos.${index}.descripcion_comprobante`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Descripción para comprobantes</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="CUOTA MENSUAL DE {MES} {AÑO} POR USO DE MÓDULO DE ..."
+                            maxLength={250}
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                        </FormControl>
+                        <p className="text-[11px] text-muted-foreground">
+                          Variables disponibles: <code>{"{MES}"}</code> y <code>{"{AÑO}"}</code>. Se reemplazan usando el vencimiento de la cuenta por cobrar.
+                        </p>
                         <FormMessage />
                       </FormItem>
                     )}

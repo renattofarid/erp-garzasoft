@@ -76,11 +76,18 @@ function crearDetallesPorModulo(cuota: CuentasPorCobrarResource): SistemaDetalle
   return (cuota.contrato?.contrato_producto_modulos || [])
     .map((item) => {
       const nombreModulo = item.modulo?.nombre || item.producto?.nombre || item.producto?.name || `MÓDULO ${item.modulo_id}`;
+      const plantilla = item.modulo?.descripcion_comprobante?.trim()
+        || `CUOTA ${periodicidad} DE {MES} {AÑO} POR USO DE MÓDULO DE ${nombreModulo}`;
       return {
         contrato_producto_modulo_id: item.id,
         producto_id: item.producto_id,
         modulo_id: item.modulo_id,
-        descripcion: `CUOTA ${periodicidad} DE ${nombreMes} ${year || ""} POR USO DE MÓDULO DE ${nombreModulo}`.trim().toLocaleUpperCase("es-PE"),
+        descripcion: plantilla
+          .replace(/\{MES\}/gi, nombreMes)
+          .replace(/\{AÑO\}|\{ANIO\}/gi, year || "")
+          .replace(/\{MODULO\}/gi, nombreModulo)
+          .trim()
+          .toLocaleUpperCase("es-PE"),
         precio_unitario: Number(item.precio || 0),
       };
     })

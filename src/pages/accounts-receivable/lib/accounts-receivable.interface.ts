@@ -78,6 +78,7 @@ export interface ContratoProductoModuloItem {
   modulo?: {
     id: number;
     nombre?: string;
+    descripcion_comprobante?: string | null;
     precio_unitario?: number;
     producto_id?: number;
   } | null;

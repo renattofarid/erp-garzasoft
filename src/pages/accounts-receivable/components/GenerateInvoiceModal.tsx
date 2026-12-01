@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   FileText,
   Upload,
@@ -50,6 +50,50 @@ interface CorrelativoData {
   };
 }
 
+interface SistemaDetalleFactura {
+  contrato_producto_modulo_id: number;
+  producto_id: number;
+  modulo_id: number;
+  descripcion: string;
+  precio_unitario: number;
+}
+
+const formatoMoneda = new Intl.NumberFormat("es-PE", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function crearDetallesPorModulo(cuota: CuentasPorCobrarResource): SistemaDetalleFactura[] {
+  const fecha = cuota.fecha_vencimiento?.slice(0, 10) || "";
+  const [year, month] = fecha.split("-");
+  const nombreMes = year && month
+    ? new Intl.DateTimeFormat("es-PE", { month: "long", timeZone: "UTC" })
+        .format(new Date(`${year}-${month}-01T00:00:00Z`))
+        .toLocaleUpperCase("es-PE")
+    : "PERIODO ACTUAL";
+  const periodicidad = cuota.contrato?.periodicidad_cuota === "anual" ? "ANUAL" : "MENSUAL";
+
+  return (cuota.contrato?.contrato_producto_modulos || [])
+    .map((item) => {
+      const nombreModulo = item.modulo?.nombre || item.producto?.nombre || item.producto?.name || `MÓDULO ${item.modulo_id}`;
+      const plantilla = item.modulo?.descripcion_comprobante?.trim()
+        || `CUOTA ${periodicidad} DE {MES} {AÑO} POR USO DE MÓDULO DE ${nombreModulo}`;
+      return {
+        contrato_producto_modulo_id: item.id,
+        producto_id: item.producto_id,
+        modulo_id: item.modulo_id,
+        descripcion: plantilla
+          .replace(/\{MES\}/gi, nombreMes)
+          .replace(/\{AÑO\}|\{ANIO\}/gi, year || "")
+          .replace(/\{MODULO\}/gi, nombreModulo)
+          .trim()
+          .toLocaleUpperCase("es-PE"),
+        precio_unitario: Number(item.precio || 0),
+      };
+    })
+    .filter((item) => item.precio_unitario > 0);
+}
+
 export function GenerateInvoiceModal({
   open,
   onOpenChange,
@@ -62,11 +106,13 @@ export function GenerateInvoiceModal({
 
   // Datos Correlativo Facturador
   const [correlativoInfo, setCorrelativoInfo] = useState<CorrelativoData | null>(null);
+  const correlativoRequestId = useRef(0);
 
   // Formulario Modo Sistema
   const [sistemaSerie, setSistemaSerie] = useState("F010");
   const [sistemaCorrelativo, setSistemaCorrelativo] = useState("");
   const [sistemaDescripcion, setSistemaDescripcion] = useState("");
+  const [sistemaDetalles, setSistemaDetalles] = useState<SistemaDetalleFactura[]>([]);
   const [sistemaFechaEmision, setSistemaFechaEmision] = useState(
     format(new Date(), "yyyy-MM-dd")
   );
@@ -90,6 +136,7 @@ export function GenerateInvoiceModal({
       setSistemaDescripcion(
         `Cuota del contrato ${cuota.contrato?.numero} - vencimiento ${day}/${month}/${year}`
       );
+      setSistemaDetalles(crearDetallesPorModulo(cuota));
       setManualFechaEmision(format(new Date(), "yyyy-MM-dd"));
       setManualMontoTotal(Number(cuota.monto_pendiente || cuota.monto_total || 0).toFixed(2));
       setPdfFile(null);
@@ -100,20 +147,35 @@ export function GenerateInvoiceModal({
   }, [open, cuota]);
 
   const fetchSiguienteCorrelativo = async (serie: string) => {
+    const serieNormalizada = serie.trim().toUpperCase();
+    const requestId = ++correlativoRequestId.current;
+    setSistemaSerie(serieNormalizada);
+    setSistemaCorrelativo("");
+
+    if (!/^F\d{3}$/.test(serieNormalizada)) {
+      setCorrelativoInfo(null);
+      setLoadingCorrelativo(false);
+      return;
+    }
+
     try {
       setLoadingCorrelativo(true);
       const res = await api.get("cuotas/siguiente-correlativo", {
-        params: { tipo_documento: "F", serie },
+        params: { tipo_documento: "F", serie: serieNormalizada },
       });
 
       const info: CorrelativoData = res.data?.data;
+      if (requestId !== correlativoRequestId.current) return;
       setCorrelativoInfo(info);
-      setSistemaSerie(info.serie || "F010");
+      setSistemaSerie(info.serie || serieNormalizada);
       setSistemaCorrelativo(String(info.siguiente_correlativo || 1));
     } catch {
-      setSistemaCorrelativo("1");
+      if (requestId === correlativoRequestId.current) {
+        setCorrelativoInfo(null);
+        setSistemaCorrelativo("");
+      }
     } finally {
-      setLoadingCorrelativo(false);
+      if (requestId === correlativoRequestId.current) setLoadingCorrelativo(false);
     }
   };
 
@@ -154,9 +216,12 @@ export function GenerateInvoiceModal({
       const payload = {
         modo: "sistema",
         serie: sistemaSerie,
-        correlativo: sistemaCorrelativo ? parseInt(sistemaCorrelativo, 10) : undefined,
         fecha_emision: sistemaFechaEmision,
         descripcion: sistemaDescripcion,
+        detalles: sistemaDetalles.map(({ contrato_producto_modulo_id, descripcion }) => ({
+          contrato_producto_modulo_id,
+          descripcion,
+        })),
       };
 
       const res = await api.post(`cuotas/${cuota.id}/generar-factura`, payload);
@@ -323,7 +388,7 @@ export function GenerateInvoiceModal({
                 <Input
                   type="number"
                   value={sistemaCorrelativo}
-                  onChange={(e) => setSistemaCorrelativo(e.target.value)}
+                  readOnly
                   className="h-9 font-mono text-xs font-bold text-emerald-600"
                   placeholder="15440"
                 />
@@ -344,16 +409,46 @@ export function GenerateInvoiceModal({
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Descripción del comprobante</Label>
-              <Textarea
-                value={sistemaDescripcion}
-                onChange={(e) => setSistemaDescripcion(e.target.value)}
-                maxLength={255}
-                rows={2}
-                className="min-h-16 resize-y text-xs"
-                placeholder="Descripción que aparecerá en la factura"
-              />
+              {sistemaDetalles.length > 0 ? (
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <div className="grid grid-cols-[minmax(0,1fr)_100px] gap-3 bg-muted/50 px-3 py-2 text-[11px] font-semibold text-muted-foreground">
+                    <span>Detalle por módulo</span>
+                    <span className="text-right">Importe</span>
+                  </div>
+                  <div className="max-h-52 divide-y overflow-y-auto">
+                    {sistemaDetalles.map((detalle, index) => (
+                      <div key={detalle.contrato_producto_modulo_id} className="grid grid-cols-[minmax(0,1fr)_100px] items-center gap-3 p-2.5">
+                        <Textarea
+                          value={detalle.descripcion}
+                          onChange={(event) => setSistemaDetalles((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, descripcion: event.target.value } : item))}
+                          maxLength={250}
+                          rows={2}
+                          className="min-h-14 resize-y text-xs"
+                          aria-label={`Descripción del módulo ${index + 1}`}
+                        />
+                        <span className="text-right font-mono text-xs font-semibold">S/. {formatoMoneda.format(detalle.precio_unitario)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between border-t bg-muted/30 px-3 py-2 text-xs font-semibold">
+                    <span>Total según módulos del contrato</span>
+                    <span className="font-mono">S/. {formatoMoneda.format(sistemaDetalles.reduce((total, detalle) => total + detalle.precio_unitario, 0))}</span>
+                  </div>
+                </div>
+              ) : (
+                <Textarea
+                  value={sistemaDescripcion}
+                  onChange={(e) => setSistemaDescripcion(e.target.value)}
+                  maxLength={255}
+                  rows={2}
+                  className="min-h-16 resize-y text-xs"
+                  placeholder="Descripción que aparecerá en la factura"
+                />
+              )}
               <p className="text-[11px] text-muted-foreground">
-                Puedes editar la descripción antes de emitir la factura.
+                {sistemaDetalles.length > 0
+                  ? "Cada módulo genera un detalle y usa el precio registrado en el contrato."
+                  : "Puedes editar la descripción antes de emitir la factura."}
               </p>
             </div>
 
@@ -364,7 +459,7 @@ export function GenerateInvoiceModal({
               <Button
                 size="sm"
                 onClick={handleSubmitSistema}
-                disabled={submitting || loadingCorrelativo}
+                disabled={submitting || loadingCorrelativo || !/^F\d{3}$/.test(sistemaSerie) || !sistemaCorrelativo}
                 className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold"
               >
                 {submitting ? (

@@ -7,6 +7,7 @@ const conceptSchema = z.object({
     .string()
     .min(1, { message: "El nombre del concepto es obligatorio" }),
   descripcion_contrato: z.string().optional().nullable(),
+  descripcion_comprobante: z.string().max(250).optional().nullable(),
   precio_mensual: z.coerce
     .number()
     .min(0, "El precio mensual debe ser mayor o igual a 0"),

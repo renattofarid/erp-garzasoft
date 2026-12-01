@@ -304,11 +304,6 @@ export default function InvoicingPage() {
   };
 
   const handleCrearNuevaFactura = async (comprobante: ComprobanteResource) => {
-    const confirmed = window.confirm(
-      `Se creará y enviará una factura nueva con los mismos datos, un correlativo nuevo y forma de pago contado. La cuenta por cobrar se moverá a la factura nueva. ¿Continuar?`
-    );
-    if (!confirmed) return;
-
     setReissueLoadingId(comprobante.id);
     try {
       const result = await crearNuevaFacturaConNuevoCorrelativo(comprobante.id);
@@ -749,7 +744,9 @@ export default function InvoicingPage() {
                           </TooltipContent>
                         </Tooltip>
 
-                        {(["R", "I", "V", "X"] as string[]).includes(comprobante.estado) && (
+                        {(["R", "I", "V", "X"] as string[]).includes(comprobante.estado)
+                          && !comprobante.comprobante_origen_id
+                          && !comprobante.reemplazado && (
                           <Tooltip disableHoverableContent>
                             <TooltipTrigger asChild>
                               <Button

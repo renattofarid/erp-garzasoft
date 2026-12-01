@@ -49,6 +49,8 @@ export interface ComprobanteResource {
   pdf_path?: string | null;
   cuota_id?: number | null;
   contrato_id?: number | null;
+  comprobante_origen_id?: number | null;
+  reemplazado?: boolean;
   error_text?: string | null;
   error_code?: string | null;
   sunat_response?: Record<string, any> | null;

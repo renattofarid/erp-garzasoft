@@ -73,7 +73,7 @@ export function ComprobanteRecoveryDialog({
       serie: comprobante.serie,
       correlativo: comprobante.correlativo,
       moneda: comprobante.moneda,
-      forma_pago: comprobante.forma_pago,
+      forma_pago: "C",
       fecha_emision: comprobante.fecha_emision,
       detalles: (comprobante.detalles || []).map((detalle) => ({
         ...detalle,
@@ -362,14 +362,7 @@ export function ComprobanteRecoveryDialog({
             </div>
             <div className="space-y-1.5">
               <Label>Pago</Label>
-              <select
-                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                value={form.forma_pago}
-                onChange={(event) => setForm({ ...form, forma_pago: event.target.value as "C" | "D" })}
-              >
-                <option value="C">Contado</option>
-                <option value="D">Credito</option>
-              </select>
+              <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">Contado</div>
             </div>
           </div>
 

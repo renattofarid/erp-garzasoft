@@ -84,7 +84,14 @@ export async function reenviarPendientes(): Promise<{
 
 export async function sincronizarFacturador(): Promise<{
   message: string;
-  data: { consultados: number; actualizados: number; cdr_descargados: number; errores: Array<{ facturador: string; mensaje: string }> };
+  data: {
+    consultados: number;
+    actualizados: number;
+    cdr_descargados: number;
+    estados: Record<string, number>;
+    sin_coincidencia: Array<{ facturador: string; id_solicitud?: string | null; nombre_solicitud?: string | null; tipo_documento?: string | null }>;
+    errores: Array<{ facturador: string; mensaje: string; comprobante?: string }>;
+  };
 }> {
   const { data } = await api.post(`${ENDPOINT}/sincronizar-facturador`);
   return data;

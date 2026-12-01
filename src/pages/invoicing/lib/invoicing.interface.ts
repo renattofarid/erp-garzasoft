@@ -74,7 +74,7 @@ export interface EmisionMasivaPayload {
   tipo_documento: TipoDocumento;
   serie?: string;
   moneda: string;
-  forma_pago: "C" | "D";
+  forma_pago: "C";
   emitir: boolean;
   detalles: ComprobanteDetalle[];
 }
@@ -87,7 +87,7 @@ export interface ComprobanteLibrePayload {
   tipo_documento: TipoDocumento;
   serie: string;
   moneda: string;
-  forma_pago: "C" | "D";
+  forma_pago: "C";
   fecha_emision?: string;
   emitir: boolean;
   detalles: ComprobanteDetalle[];
@@ -102,7 +102,7 @@ export interface ActualizarComprobantePayload {
   serie: string;
   correlativo: number;
   moneda: string;
-  forma_pago: "C" | "D";
+  forma_pago: "C";
   fecha_emision: string;
   detalles: ComprobanteDetalle[];
 }

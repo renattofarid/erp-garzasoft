@@ -355,9 +355,9 @@ export const ContractColumns = ({
       const client = row.original.cliente;
       const clientName = getClientDisplayName(client);
       const clientRuc =
-        client.ruc ||
-        client.parent_cliente?.ruc ||
-        client.parent_cliente?.parent_cliente?.ruc;
+        client?.ruc ||
+        client?.parent_cliente?.ruc ||
+        client?.parent_cliente?.parent_cliente?.ruc;
 
       return clientRuc ? `${clientRuc} - ${clientName}` : clientName;
     },

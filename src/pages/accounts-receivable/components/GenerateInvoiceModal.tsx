@@ -352,13 +352,13 @@ export function GenerateInvoiceModal({
                 <div className="flex justify-between p-2 rounded-lg bg-background border border-border/50">
                   <span className="text-muted-foreground">Último Correlativo Emitido:</span>
                   <strong className="font-mono text-foreground">
-                    {loadingCorrelativo ? "Cargando..." : (correlativoInfo?.ultimo_correlativo || 0)}
+                    {loadingCorrelativo ? "Cargando..." : (correlativoInfo?.ultimo_correlativo ?? "—")}
                   </strong>
                 </div>
                 <div className="flex justify-between p-2 rounded-lg bg-background border border-border/50">
                   <span className="text-muted-foreground">Siguiente Correlativo:</span>
                   <strong className="font-mono text-emerald-600 font-bold">
-                    {loadingCorrelativo ? "Cargando..." : (correlativoInfo?.siguiente_correlativo || 1)}
+                    {loadingCorrelativo ? "Cargando..." : (correlativoInfo?.siguiente_correlativo ?? "—")}
                   </strong>
                 </div>
               </div>
@@ -390,7 +390,7 @@ export function GenerateInvoiceModal({
                   value={sistemaCorrelativo}
                   readOnly
                   className="h-9 font-mono text-xs font-bold text-emerald-600"
-                  placeholder="15440"
+                  placeholder="Esperando correlativo"
                 />
               </div>
 

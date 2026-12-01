@@ -466,15 +466,18 @@ export default function InvoicingPage() {
     setSyncLoading(true);
     try {
       const response = await sincronizarFacturador();
-      const { consultados, actualizados, cdr_descargados, errores } = response.data;
-      if (errores.length) {
+      const { consultados, actualizados, cdr_descargados, errores, sin_coincidencia = [], estados = {} } = response.data;
+      const resumenEstados = Object.entries(estados)
+        .map(([estado, cantidad]) => `${cantidad} ${estado}`)
+        .join(", ");
+      if (errores.length || sin_coincidencia.length) {
         errorToast(
-          `Sincronización parcial: ${actualizados} factura(s) actualizada(s), ${cdr_descargados} CDR descargado(s).`,
-          errores[0].mensaje
+          `Sincronización parcial: ${actualizados} comprobante(s) actualizado(s)${resumenEstados ? ` (${resumenEstados})` : ""}, ${cdr_descargados} CDR descargado(s).`,
+          errores[0]?.mensaje || `${sin_coincidencia.length} comprobante(s) del facturador no coincidieron con registros locales.`
         );
       } else {
         successToast(
-          `Facturador sincronizado: ${actualizados} actualizada(s), ${cdr_descargados} CDR descargado(s) de ${consultados} comprobante(s).`
+          `Facturador sincronizado: ${actualizados} comprobante(s) actualizado(s)${resumenEstados ? ` (${resumenEstados})` : ""}, ${cdr_descargados} CDR descargado(s) de ${consultados} consultado(s).`
         );
       }
       await loadComprobantes();
@@ -618,9 +621,14 @@ export default function InvoicingPage() {
                     {comprobante.moneda} {Number(comprobante.total).toFixed(2)}
                   </TableCell>
                   <TableCell>
-                    <Badge className={estadoColor[comprobante.estado] || ""}>
+                    <Badge title={comprobante.error_text || undefined} className={estadoColor[comprobante.estado] || ""}>
                       {comprobante.estado_label}
                     </Badge>
+                    {comprobante.error_text && (
+                      <p className="mt-1 max-w-56 truncate text-xs text-red-600" title={comprobante.error_text}>
+                        {comprobante.error_text}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge

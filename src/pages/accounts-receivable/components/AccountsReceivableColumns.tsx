@@ -60,7 +60,20 @@ export const CuentasPorCobrarColumns = ({
   {
     accessorKey: "contrato.cliente",
     header: "Cliente",
-    cell: ({ row }) => getClientDisplayName(row.original.contrato?.cliente),
+    cell: ({ row }) => {
+      const cliente = row.original.contrato?.cliente;
+      const razonSocial = cliente?.razon_social?.trim()
+        || cliente?.nombre_comercial?.trim()
+        || getClientDisplayName(cliente);
+      return (
+        <div className="min-w-0 space-y-0.5">
+          <span className="block font-medium">{razonSocial}</span>
+          <span className="block text-[11px] text-muted-foreground">
+            RUC: {cliente?.ruc?.trim() || "No registrado"}
+          </span>
+        </div>
+      );
+    },
   },
   {
     id: "producto",

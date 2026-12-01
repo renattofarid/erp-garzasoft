@@ -30,7 +30,7 @@ export interface ComprobanteResource {
   cliente?: ClientResource;
   tipo_documento: TipoDocumento;
   serie: string;
-  correlativo: number;
+  correlativo: string;
   numero: string;
   moneda: string;
   forma_pago: "C" | "D";
@@ -100,7 +100,7 @@ export interface ActualizarComprobantePayload {
   receptor_direccion?: string | null;
   tipo_documento: TipoDocumento;
   serie: string;
-  correlativo: number;
+  correlativo: string;
   moneda: string;
   forma_pago: "C";
   fecha_emision: string;

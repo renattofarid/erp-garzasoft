@@ -745,7 +745,7 @@ export default function InvoicingPage() {
                           </TooltipContent>
                         </Tooltip>
 
-                        {(["R", "I", "V"] as string[]).includes(comprobante.estado) && (
+                        {(["R", "I", "V", "X"] as string[]).includes(comprobante.estado) && (
                           <Tooltip disableHoverableContent>
                             <TooltipTrigger asChild>
                               <Button

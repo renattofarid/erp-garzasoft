@@ -3,6 +3,7 @@ import { z } from "zod";
 export const productTypeSchema = z.enum(["servicio", "producto"]);
 
 const conceptSchema = z.object({
+  id: z.number().int().positive().optional(),
   nombre: z
     .string()
     .min(1, { message: "El nombre del concepto es obligatorio" }),

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign } from "lucide-react";
+import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { WhatsAppIcon, PdfIcon, ZipIcon } from "@/components/icons/DocumentIcons";
 import TitleComponent from "@/components/TitleComponent";
@@ -39,6 +39,7 @@ import {
 } from "@/pages/client/lib/client.interface";
 import {
   emitirMasivo,
+  crearNuevaFacturaConNuevoCorrelativo,
   getComprobantes,
   getComprobantePdf,
   downloadComprobanteFile,
@@ -164,6 +165,7 @@ export default function InvoicingPage() {
   const [assignAccountPage, setAssignAccountPage] = useState(1);
   const [assignAccountLastPage, setAssignAccountLastPage] = useState(1);
   const [assignAccountTotal, setAssignAccountTotal] = useState(0);
+  const [reissueLoadingId, setReissueLoadingId] = useState<number | null>(null);
 
   const [comprobantes, setComprobantes] = useState<ComprobanteResource[]>([]);
   const comprobantesRequestVersion = useRef(0);
@@ -298,6 +300,28 @@ export default function InvoicingPage() {
       errorToast(error?.response?.data?.message || "No se pudo asignar la factura.");
     } finally {
       setAssignAccountSaving(false);
+    }
+  };
+
+  const handleCrearNuevaFactura = async (comprobante: ComprobanteResource) => {
+    const confirmed = window.confirm(
+      `Se creará y enviará una factura nueva con los mismos datos, un correlativo nuevo y forma de pago contado. La cuenta por cobrar se moverá a la factura nueva. ¿Continuar?`
+    );
+    if (!confirmed) return;
+
+    setReissueLoadingId(comprobante.id);
+    try {
+      const result = await crearNuevaFacturaConNuevoCorrelativo(comprobante.id);
+      if (result.data.estado === "X") {
+        errorToast(result.message || "La factura nueva se creó, pero el facturador la rechazó.");
+      } else {
+        successToast(result.message || `Se creó la nueva factura ${result.data.numero}.`);
+      }
+      await loadComprobantes();
+    } catch (error: any) {
+      errorToast(error?.response?.data?.message || "No se pudo crear la factura con un correlativo nuevo.");
+    } finally {
+      setReissueLoadingId(null);
     }
   };
 
@@ -724,6 +748,26 @@ export default function InvoicingPage() {
                             {comprobante.estado === "X" ? "Ver error y corregir" : "Detalle y respuesta API"}
                           </TooltipContent>
                         </Tooltip>
+
+                        {(["R", "I", "V", "X"] as string[]).includes(comprobante.estado) && (
+                          <Tooltip disableHoverableContent>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon"
+                                disabled={reissueLoadingId === comprobante.id}
+                                className="size-8 rounded-full bg-emerald-600 text-white shadow-xs transition-all hover:scale-110 hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
+                                aria-label="Crear factura nueva con correlativo nuevo"
+                                onClick={() => handleCrearNuevaFactura(comprobante)}
+                              >
+                                <FilePlus2 className={`size-4 ${reissueLoadingId === comprobante.id ? "animate-pulse" : ""}`} />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={6}>
+                              {reissueLoadingId === comprobante.id ? "Creando factura nueva…" : "Crear factura nueva, contado y correlativo siguiente"}
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
 
                         <Tooltip disableHoverableContent>
                           <TooltipTrigger asChild>

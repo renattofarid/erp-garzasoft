@@ -139,6 +139,15 @@ export async function emitirComprobante(id: number): Promise<ComprobanteResource
   return data.data;
 }
 
+export async function crearNuevaFacturaConNuevoCorrelativo(id: number): Promise<{
+  message: string;
+  cuenta_por_cobrar_asignada: boolean;
+  data: ComprobanteResource;
+}> {
+  const { data } = await api.post(`${ENDPOINT}/${id}/nueva-factura-correlativo`);
+  return data;
+}
+
 export async function downloadComprobanteFile(
   id: number,
   type: "xml" | "cdr" | "zip"

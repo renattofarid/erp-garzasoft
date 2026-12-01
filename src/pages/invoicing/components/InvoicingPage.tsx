@@ -872,7 +872,7 @@ export default function InvoicingPage() {
               <div className="space-y-2"><Label>Tipo de comprobante</Label><select value={freeForm.tipo_documento} onChange={(event) => updateFreeTipoDocumento(event.target.value as TipoDocumento)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="F">Factura</option><option value="B">Boleta</option></select></div>
               <div className="space-y-2"><Label>Serie</Label><Input value={freeForm.serie} onChange={(event) => setFreeForm((current) => ({ ...current, serie: event.target.value.toUpperCase() }))} /></div>
               <div className="space-y-2"><Label>Fecha de emisión</Label><Input type="date" value={freeForm.fecha_emision} max={new Date().toISOString().slice(0, 10)} onChange={(event) => setFreeForm((current) => ({ ...current, fecha_emision: event.target.value }))} /></div>
-              <div className="space-y-2"><Label>Forma de pago</Label><select value={freeForm.forma_pago} onChange={(event) => setFreeForm((current) => ({ ...current, forma_pago: event.target.value as "C" | "D" }))} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="C">Contado</option><option value="D">Crédito</option></select></div>
+              <div className="space-y-2"><Label>Forma de pago</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">Contado</div></div>
             </section>
 
             <div className="rounded-xl border bg-card/80 p-4">
@@ -955,19 +955,7 @@ export default function InvoicingPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Forma de pago</Label>
-                  <select
-                    value={form.forma_pago}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        forma_pago: event.target.value as "C" | "D",
-                      }))
-                    }
-                    className="h-10 w-full rounded-md border bg-background px-3"
-                  >
-                    <option value="C">Contado</option>
-                    <option value="D">Credito</option>
-                  </select>
+                  <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">Contado</div>
                 </div>
                 <div className="space-y-2">
                   <Label>Moneda</Label>

@@ -465,8 +465,12 @@ export default function InvoicingPage() {
   const handleSincronizarFacturador = async () => {
     setSyncLoading(true);
     try {
-      const response = await sincronizarFacturador();
+      const response = await sincronizarFacturador({
+        fecha_inicio: fechaInicio || undefined,
+        fecha_fin: fechaFin || undefined,
+      });
       const { consultados, actualizados, cdr_descargados, errores, sin_coincidencia = [], estados = {} } = response.data;
+      const { fecha_inicio, fecha_fin } = response.periodo;
       const resumenEstados = Object.entries(estados)
         .map(([estado, cantidad]) => `${cantidad} ${estado}`)
         .join(", ");
@@ -477,7 +481,7 @@ export default function InvoicingPage() {
         );
       } else {
         successToast(
-          `Facturador sincronizado: ${actualizados} comprobante(s) actualizado(s)${resumenEstados ? ` (${resumenEstados})` : ""}, ${cdr_descargados} CDR descargado(s) de ${consultados} consultado(s).`
+          `Facturador sincronizado (${fecha_inicio} a ${fecha_fin}): ${actualizados} comprobante(s) actualizado(s)${resumenEstados ? ` (${resumenEstados})` : ""}, ${cdr_descargados} CDR descargado(s) de ${consultados} consultado(s).`
         );
       }
       await loadComprobantes();

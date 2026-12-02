@@ -47,7 +47,9 @@ interface Props {
   onSuccess: () => Promise<void> | void;
 }
 
-const editableStates = ["E", "X", "I", "V"];
+// Los comprobantes enviados (R) también pueden corregirse y reenviarse mientras
+// SUNAT no haya confirmado su aceptación con CDR.
+const editableStates = ["E", "R", "X", "I", "V"];
 const formatCorrelativo = (value: string) => value.replace(/\D/g, "").slice(0, 8).padStart(8, "0");
 
 export function ComprobanteRecoveryDialog({

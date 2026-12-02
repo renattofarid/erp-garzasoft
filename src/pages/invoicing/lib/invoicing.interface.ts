@@ -49,6 +49,18 @@ export interface ComprobanteResource {
   pdf_path?: string | null;
   cuota_id?: number | null;
   contrato_id?: number | null;
+  cuenta_por_cobrar?: {
+    id: number;
+    contrato_id: number;
+    contrato_numero?: string | null;
+    cliente?: string | null;
+    monto_total: number;
+    monto_pagado: number;
+    monto_pendiente: number;
+    fecha_vencimiento?: string | null;
+    fecha_pago?: string | null;
+    situacion: string;
+  } | null;
   comprobante_origen_id?: number | null;
   reemplazado?: boolean;
   error_text?: string | null;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2, Eye } from "lucide-react";
+import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2, Eye, FileCheck2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { WhatsAppIcon, PdfIcon, ZipIcon } from "@/components/icons/DocumentIcons";
 import TitleComponent from "@/components/TitleComponent";
@@ -557,6 +557,32 @@ export default function InvoicingPage() {
     }
   };
 
+  const handleDownloadCdr = async (comprobante: ComprobanteResource) => {
+    try {
+      const blob = await downloadComprobanteFile(comprobante.id, "cdr-xml");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${comprobante.numero}-CDR.xml`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      let message = "No se pudo obtener el CDR del facturador.";
+      const body = err?.response?.data;
+      if (body instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await body.text());
+          message = parsed?.message || message;
+        } catch {
+          // Mantener el mensaje general si la respuesta no es JSON.
+        }
+      } else if (typeof body?.message === "string") {
+        message = body.message;
+      }
+      errorToast(message);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -797,22 +823,39 @@ export default function InvoicingPage() {
                           </Tooltip>
                         )}
 
-                        <Tooltip disableHoverableContent>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              size="icon"
-                              className="size-8 rounded-full bg-violet-600 text-white shadow-xs transition-all hover:scale-110 hover:bg-violet-700 active:scale-95"
-                              aria-label="Asignar a cuenta por cobrar"
-                              onClick={() => openAssignAccountDialog(comprobante)}
-                            >
-                              <CircleDollarSign className="size-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" sideOffset={6}>
-                            {comprobante.cuota_id ? "Cambiar cuenta por cobrar asignada" : "Asignar a cuenta por cobrar"}
-                          </TooltipContent>
-                        </Tooltip>
+                        {!comprobante.cuota_id && (
+                          <Tooltip disableHoverableContent>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon"
+                                className="size-8 rounded-full bg-violet-600 text-white shadow-xs transition-all hover:scale-110 hover:bg-violet-700 active:scale-95"
+                                aria-label="Asignar a cuenta por cobrar"
+                                onClick={() => openAssignAccountDialog(comprobante)}
+                              >
+                                <CircleDollarSign className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={6}>Asignar a cuenta por cobrar</TooltipContent>
+                          </Tooltip>
+                        )}
+
+                        {["M", "T", "U"].includes(comprobante.estado) && (
+                          <Tooltip disableHoverableContent>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon"
+                                className="size-8 rounded-full bg-emerald-600 text-white shadow-xs transition-all hover:scale-110 hover:bg-emerald-700 active:scale-95"
+                                aria-label="Descargar CDR SUNAT"
+                                onClick={() => handleDownloadCdr(comprobante)}
+                              >
+                                <FileCheck2 className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={6}>Descargar CDR SUNAT</TooltipContent>
+                          </Tooltip>
+                        )}
 
                         {/* 4. Descargar ZIP SUNAT (Naranja) */}
                         {(comprobante.zip_path || ["M", "T"].includes(comprobante.estado)) && (

@@ -86,6 +86,8 @@ export function ComprobanteRecoveryDialog({
   }, [comprobante]);
 
   const accepted = Boolean(comprobante && ["M", "T"].includes(comprobante.estado));
+  const successfulStatus = Boolean(comprobante && ["M", "T", "U"].includes(comprobante.estado));
+  const providerMessage = successfulStatus ? comprobante?.mensaje_facturador : comprobante?.error_text;
   const acceptedWithoutCdr = Boolean(accepted && !comprobante?.tiene_cdr_aceptado);
   const editable = Boolean(comprobante && (editableStates.includes(comprobante.estado) || acceptedWithoutCdr));
   const hasZip = Boolean(comprobante?.zip_path);
@@ -235,12 +237,12 @@ export function ComprobanteRecoveryDialog({
           </div>
         </DialogHeader>
 
-        {comprobante.error_text && (
-          <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm space-y-3">
+        {providerMessage && (
+          <div className={`rounded-lg border p-4 text-sm space-y-3 ${successfulStatus ? "border-emerald-500/40 bg-emerald-500/10" : "border-red-500/40 bg-red-500/10"}`}>
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-semibold text-red-600 dark:text-red-400">
-                <AlertCircle className="size-4" />
-                Error {comprobante.error_code ? `(${comprobante.error_code})` : "del facturador"}
+              <div className={`flex items-center gap-2 font-semibold ${successfulStatus ? "text-emerald-700 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}`}>
+                {successfulStatus ? <Check className="size-4" /> : <AlertCircle className="size-4" />}
+                {successfulStatus ? "Respuesta del facturador" : `Error ${comprobante.error_code ? `(${comprobante.error_code})` : "del facturador"}`}
               </div>
               <div className="flex gap-1.5">
                 <Button
@@ -257,7 +259,7 @@ export function ComprobanteRecoveryDialog({
               </div>
             </div>
 
-            <p className="whitespace-pre-wrap font-medium text-foreground">{comprobante.error_text}</p>
+            <p className="whitespace-pre-wrap font-medium text-foreground">{providerMessage}</p>
 
             {comprobante.error_code === "CONFIG" && comprobante.facturador_configurado && (
               <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-700 dark:text-emerald-300">

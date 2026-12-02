@@ -780,7 +780,7 @@ export default function InvoicingPage() {
                           </Tooltip>
                         )}
 
-                        {comprobante.cuota_id && comprobante.cuenta_por_cobrar && (
+                        {comprobante.cuenta_por_cobrar && (
                           <Tooltip disableHoverableContent>
                             <TooltipTrigger asChild>
                               <Button

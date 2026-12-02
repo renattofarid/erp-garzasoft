@@ -60,6 +60,7 @@ export interface ComprobanteResource {
     fecha_vencimiento?: string | null;
     fecha_pago?: string | null;
     situacion: string;
+    coincidencia_unica?: boolean;
   } | null;
   comprobante_origen_id?: number | null;
   reemplazado?: boolean;

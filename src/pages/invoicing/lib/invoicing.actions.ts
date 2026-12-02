@@ -150,11 +150,12 @@ export async function crearNuevaFacturaConNuevoCorrelativo(id: number): Promise<
 
 export async function downloadComprobanteFile(
   id: number,
-  type: "xml" | "cdr" | "zip"
+  type: "xml" | "cdr" | "cdr-xml" | "zip"
 ): Promise<Blob> {
   const suffix = {
     xml: "download-xml",
     cdr: "download-cdr",
+    "cdr-xml": "download-cdr-xml",
     zip: "download-zip",
   }[type];
   const { data } = await api.get(`${ENDPOINT}/${id}/${suffix}`, {

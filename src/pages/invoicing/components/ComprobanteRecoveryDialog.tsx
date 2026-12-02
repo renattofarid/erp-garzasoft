@@ -89,8 +89,9 @@ export function ComprobanteRecoveryDialog({
   const successfulStatus = Boolean(comprobante && ["M", "T", "U"].includes(comprobante.estado));
   const providerMessage = successfulStatus ? comprobante?.mensaje_facturador : comprobante?.error_text;
   const acceptedWithoutCdr = Boolean(accepted && !comprobante?.tiene_cdr_aceptado);
-  const editable = Boolean(comprobante && (editableStates.includes(comprobante.estado) || acceptedWithoutCdr));
+  const editable = Boolean(comprobante && editableStates.includes(comprobante.estado));
   const hasZip = Boolean(comprobante?.zip_path);
+  const canRecoverZip = Boolean(hasZip || (successfulStatus && comprobante?.solicitud_facturador_id));
   const total = useMemo(
     () => form?.detalles.reduce(
       (sum, item) => sum + Number(item.cantidad || 0) * Number(item.precio_unitario || 0),
@@ -179,7 +180,7 @@ export function ComprobanteRecoveryDialog({
     }
   };
 
-  const downloadResponse = async (type: "cdr" | "zip") => {
+  const downloadResponse = async (type: "cdr" | "cdr-xml" | "zip") => {
     if (!comprobante) return;
 
     try {
@@ -189,11 +190,14 @@ export function ComprobanteRecoveryDialog({
       link.href = url;
       link.download = type === "zip"
         ? `${comprobante.numero}-SUNAT.zip`
-        : `${comprobante.numero}-respuesta.json`;
+        : type === "cdr-xml"
+          ? `${comprobante.numero}-CDR.xml`
+          : `${comprobante.numero}-respuesta.json`;
       link.click();
       URL.revokeObjectURL(url);
+      await onSuccess();
     } catch {
-      errorToast(type === "zip" ? "No se pudo descargar el ZIP devuelto por el facturador." : "No se pudo descargar la respuesta del facturador.");
+      errorToast(type === "zip" || type === "cdr-xml" ? "No se pudo recuperar el CDR del facturador." : "No se pudo descargar la respuesta del facturador.");
     }
   };
 
@@ -223,7 +227,7 @@ export function ComprobanteRecoveryDialog({
                 {comprobante.cliente ? getClientDisplayName(comprobante.cliente) : `${comprobante.receptor_nombre || "Receptor externo"} · ${comprobante.receptor_documento || ""}`} · Los precios ingresados incluyen IGV.
               </DialogDescription>
             </div>
-            {hasZip && (
+            {canRecoverZip && (
               <Button
                 type="button"
                 size="sm"
@@ -312,7 +316,12 @@ export function ComprobanteRecoveryDialog({
                   <Download className="mr-1 size-3.5" /> Descargar respuesta técnica (JSON)
                 </Button>
               )}
-              {hasZip && (
+              {successfulStatus && comprobante.solicitud_facturador_id && (
+                <Button type="button" size="sm" variant="outline" onClick={() => downloadResponse("cdr-xml")}>
+                  <Download className="mr-1 size-3.5" /> Descargar CDR SUNAT (XML)
+                </Button>
+              )}
+              {canRecoverZip && (
                 <Button type="button" size="sm" variant="outline" onClick={() => downloadResponse("zip")}>
                   <ZipIcon className="mr-1 size-3.5" /> Descargar ZIP SUNAT
                 </Button>
@@ -321,7 +330,7 @@ export function ComprobanteRecoveryDialog({
           </div>
         )}
 
-        {!editable && accepted && (
+        {!editable && accepted && !acceptedWithoutCdr && (
           <div className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
             Este comprobante ya cuenta con CDR/ZIP aceptado por SUNAT y no se puede modificar ni reenviar. Para corregirlo corresponde emitir una nota de credito.
           </div>
@@ -329,7 +338,7 @@ export function ComprobanteRecoveryDialog({
 
         {acceptedWithoutCdr && (
           <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
-            El facturador lo marcó como aceptado, pero no hay una constancia CDR/ZIP de SUNAT guardada. Puedes corregirlo y reenviarlo.
+            El facturador lo marcó como aceptado, pero el CDR aún no está guardado localmente. Descárgalo desde aquí para recuperarlo directamente del facturador.
           </div>
         )}
 

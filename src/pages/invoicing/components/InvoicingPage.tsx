@@ -647,9 +647,12 @@ export default function InvoicingPage() {
                     <Badge title={comprobante.error_text || undefined} className={estadoColor[comprobante.estado] || ""}>
                       {comprobante.estado_label}
                     </Badge>
-                    {comprobante.error_text && (
-                      <p className="mt-1 max-w-56 truncate text-xs text-red-600" title={comprobante.error_text}>
-                        {comprobante.error_text}
+                    {(comprobante.error_text || comprobante.mensaje_facturador) && (
+                      <p
+                        className={`mt-1 max-w-56 truncate text-xs ${["M", "T", "U"].includes(comprobante.estado) ? "text-emerald-600" : "text-red-600"}`}
+                        title={comprobante.error_text || comprobante.mensaje_facturador || undefined}
+                      >
+                        {comprobante.error_text || comprobante.mensaje_facturador}
                       </p>
                     )}
                   </TableCell>

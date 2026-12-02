@@ -53,6 +53,7 @@ export interface ComprobanteResource {
   reemplazado?: boolean;
   error_text?: string | null;
   error_code?: string | null;
+  mensaje_facturador?: string | null;
   sunat_response?: Record<string, any> | null;
   sunat_request?: Record<string, any> | null;
   facturador_modo?: "simulacion" | "produccion" | null;

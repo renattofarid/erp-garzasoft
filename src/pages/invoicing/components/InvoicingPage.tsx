@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2 } from "lucide-react";
+import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { WhatsAppIcon, PdfIcon, ZipIcon } from "@/components/icons/DocumentIcons";
 import TitleComponent from "@/components/TitleComponent";
@@ -165,6 +165,8 @@ export default function InvoicingPage() {
   const [assignAccountPage, setAssignAccountPage] = useState(1);
   const [assignAccountLastPage, setAssignAccountLastPage] = useState(1);
   const [assignAccountTotal, setAssignAccountTotal] = useState(0);
+  const [viewAccountOpen, setViewAccountOpen] = useState(false);
+  const [viewAccountComprobante, setViewAccountComprobante] = useState<ComprobanteResource | null>(null);
   const [reissueLoadingId, setReissueLoadingId] = useState<number | null>(null);
 
   const [comprobantes, setComprobantes] = useState<ComprobanteResource[]>([]);
@@ -301,6 +303,15 @@ export default function InvoicingPage() {
     } finally {
       setAssignAccountSaving(false);
     }
+  };
+
+  const openViewAccountDialog = (comprobante: ComprobanteResource) => {
+    if (!comprobante.cuenta_por_cobrar) {
+      errorToast("No se encontró información de la cuenta por cobrar asociada.");
+      return;
+    }
+    setViewAccountComprobante(comprobante);
+    setViewAccountOpen(true);
   };
 
   const handleCrearNuevaFactura = async (comprobante: ComprobanteResource) => {
@@ -769,6 +780,23 @@ export default function InvoicingPage() {
                           </Tooltip>
                         )}
 
+                        {comprobante.cuota_id && comprobante.cuenta_por_cobrar && (
+                          <Tooltip disableHoverableContent>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon"
+                                className="size-8 rounded-full bg-sky-600 text-white shadow-xs transition-all hover:scale-110 hover:bg-sky-700 active:scale-95"
+                                aria-label="Ver cuenta por cobrar asociada"
+                                onClick={() => openViewAccountDialog(comprobante)}
+                              >
+                                <Eye className="size-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" sideOffset={6}>Ver cuenta por cobrar asociada</TooltipContent>
+                          </Tooltip>
+                        )}
+
                         <Tooltip disableHoverableContent>
                           <TooltipTrigger asChild>
                             <Button
@@ -1145,6 +1173,61 @@ export default function InvoicingPage() {
             </Button>
             <Button onClick={submitMasivo}>Emitir comprobantes</Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={viewAccountOpen} onOpenChange={setViewAccountOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Cuenta por cobrar asociada</DialogTitle>
+            <DialogDescription>
+              Detalle de la cuenta vinculada a la factura {viewAccountComprobante?.numero}.
+            </DialogDescription>
+          </DialogHeader>
+          {viewAccountComprobante?.cuenta_por_cobrar && (() => {
+            const cuenta = viewAccountComprobante.cuenta_por_cobrar;
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Cuenta por cobrar</p>
+                    <p className="mt-1 font-semibold">#{cuenta.id}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Situación</p>
+                    <p className="mt-1 font-semibold capitalize">{cuenta.situacion}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Contrato</p>
+                    <p className="mt-1 font-semibold">{cuenta.contrato_numero || `#${cuenta.contrato_id}`}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Cliente</p>
+                    <p className="mt-1 truncate font-semibold" title={cuenta.cliente || undefined}>{cuenta.cliente || "—"}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Monto total</p>
+                    <p className="mt-1 font-semibold">{viewAccountComprobante.moneda} {cuenta.monto_total.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Monto pagado</p>
+                    <p className="mt-1 font-semibold">{viewAccountComprobante.moneda} {cuenta.monto_pagado.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Saldo pendiente</p>
+                    <p className="mt-1 font-semibold">{viewAccountComprobante.moneda} {cuenta.monto_pendiente.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-xs text-muted-foreground">Vencimiento</p>
+                    <p className="mt-1 font-semibold">{cuenta.fecha_vencimiento || "—"}</p>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Button variant="outline" onClick={() => setViewAccountOpen(false)}>Cerrar</Button>
+                </div>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

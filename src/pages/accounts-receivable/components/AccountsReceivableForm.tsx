@@ -32,6 +32,7 @@ interface CuentasPorCobrarFormProps {
   onCancel?: () => void;
   isSubmitting?: boolean;
   mode?: "create" | "update";
+  onRevertPayment?: () => void;
 }
 
 export const CuentasPorCobrarForm = ({
@@ -40,6 +41,7 @@ export const CuentasPorCobrarForm = ({
   onSubmit,
   isSubmitting = false,
   mode = "create",
+  onRevertPayment,
 }: CuentasPorCobrarFormProps) => {
   const { data: contracts, isLoading } = useAllContracts();
 
@@ -289,24 +291,12 @@ export const CuentasPorCobrarForm = ({
           </Button>
 
           {defaultValues.situacion === "pagado" && mode === "update" ? (
-            <>
-              <Button type="button" disabled>
-                <svg
-                  className="mr-2 h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-                Completado
+            <Button type="button" variant="destructive" onClick={onRevertPayment}>
+              <svg className="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+              </svg>
+              Revertir pago y borrar comprobante
               </Button>
-            </>
           ) : (
             <Button
               type="submit"

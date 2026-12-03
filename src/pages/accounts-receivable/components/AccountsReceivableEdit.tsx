@@ -14,6 +14,7 @@ import {
 } from "../lib/accounts-receivable.interface";
 import { format, parse } from "date-fns";
 import { CuentasPorCobrarForm } from "./AccountsReceivableForm";
+import { revertirPagoCuota } from "../lib/accounts-receivable.actions";
 
 export default function CuentasPorCobrarEditPage({
   id,
@@ -41,6 +42,18 @@ export default function CuentasPorCobrarEditPage({
       .catch(() => {
         errorToast("Hubo un error al actualizar la cuenta por cobrar");
       });
+  };
+
+  const handleRevertPayment = async () => {
+    if (!cuentaPorCobrar || !window.confirm("¿Revertir este pago? La cuota quedará pendiente y se eliminarán los comprobantes de pago para poder subirlos nuevamente.")) return;
+    try {
+      await revertirPagoCuota(id);
+      successToast("Pago revertido. La cuota quedó pendiente y puedes registrar el pago nuevamente.");
+      setOpen(false);
+      onSuccess?.();
+    } catch (error: any) {
+      errorToast(error?.response?.data?.message || "No se pudo revertir el pago.");
+    }
   };
 
   const mapCuentaPorCobrarToForm = (
@@ -93,6 +106,7 @@ export default function CuentasPorCobrarEditPage({
           onSubmit={handleSubmit}
           isSubmitting={isSubmitting}
           mode="update"
+          onRevertPayment={handleRevertPayment}
           onCancel={() => setOpen(false)}
         />
 

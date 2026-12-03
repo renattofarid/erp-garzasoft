@@ -90,6 +90,11 @@ export async function generarFacturaCuota(id: number): Promise<any> {
   return data;
 }
 
+export async function revertirPagoCuota(id: number): Promise<any> {
+  const { data } = await api.post<any>(`${ENDPOINT_CUOTAS}/${id}/revertir-pago`);
+  return data;
+}
+
 export async function downloadFacturaZip(comprobanteId: number): Promise<Blob> {
   const { data } = await api.get(
     `comprobantes/${comprobanteId}/download-zip`,

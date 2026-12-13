@@ -71,6 +71,16 @@ export default function CuentasPorCobrarPage() {
     setPage(1);
   };
 
+  const handleInvoiceSuccess = () => {
+    const queryWillRefreshFromState = search !== "" || page !== 1;
+    setSearch("");
+    setPage(1);
+
+    if (!queryWillRefreshFromState) {
+      void refetch({ ...currentQueryParams, page: 1, search: "" });
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteId) return;
     try {
@@ -334,7 +344,7 @@ export default function CuentasPorCobrarPage() {
         open={generateInvoiceCuota !== null}
         onOpenChange={(open) => !open && setGenerateInvoiceCuota(null)}
         cuota={generateInvoiceCuota}
-        onSuccess={() => refetch(currentQueryParams)}
+        onSuccess={handleInvoiceSuccess}
       />
     </div>
   );

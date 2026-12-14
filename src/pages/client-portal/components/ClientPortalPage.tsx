@@ -241,7 +241,11 @@ export default function ClientPortalPage() {
   const issuedInvoices = useMemo(() => {
     const byId = new Map<number, ComprobanteResource>();
     [...invoices, ...installments.map((installment) => installment.comprobante).filter((invoice): invoice is ComprobanteResource => Boolean(invoice))]
-      .filter((invoice) => ["M", "T"].includes(invoice.estado))
+      // Las facturas libres (sin cuota/cuenta por cobrar) solo llegan desde
+      // el listado general de comprobantes. Incluimos también las enviadas:
+      // pueden estar disponibles en el portal aunque SUNAT aún no las haya
+      // aceptado.
+      .filter((invoice) => ["M", "T", "R"].includes(invoice.estado))
       .forEach((invoice) => byId.set(invoice.id, invoice));
     return [...byId.values()].sort((a, b) => b.fecha_emision.localeCompare(a.fecha_emision) || b.id - a.id);
   }, [invoices, installments]);
@@ -1374,7 +1378,7 @@ export default function ClientPortalPage() {
                     Comprobantes electrónicos
                   </CardTitle>
                   <CardDescription className="mt-1 text-xs">
-                    Previsualiza y descarga en PDF tus comprobantes aceptados. El PDF se genera desde el sistema con los datos del comprobante.
+                    Previsualiza y descarga en PDF tus comprobantes emitidos. El PDF se genera desde el sistema con los datos del comprobante.
                   </CardDescription>
                 </div>
                 <Badge variant="secondary">{issuedInvoices.length}</Badge>
@@ -1383,7 +1387,7 @@ export default function ClientPortalPage() {
             <CardContent>
               {issuedInvoices.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                  Aún no hay comprobantes electrónicos aceptados para este cliente.
+                  Aún no hay comprobantes electrónicos emitidos para este cliente.
                 </p>
               ) : (
                 <div className="divide-y divide-border rounded-xl border border-border/70">

@@ -219,7 +219,10 @@ export default function ClientPortalPage() {
 
     getAllPortalComprobantes()
       .then((invoiceItems) => setInvoices(invoiceItems || []))
-      .catch(() => setInvoices([]));
+      .catch((error: any) => {
+        setInvoices([]);
+        errorToast(error?.response?.data?.message || "No se pudieron cargar los comprobantes electrónicos.");
+      });
   };
 
   useEffect(() => {

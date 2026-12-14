@@ -1,0 +1,20 @@
+name: Build security gate
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  guarded-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Run before npm ci so a changed package script or build config is
+      # rejected before dependency installation can execute project code.
+      - run: node scripts/check-build-inputs.mjs
+      - run: npm ci
+      - run: npm run build

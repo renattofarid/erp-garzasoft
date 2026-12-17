@@ -124,15 +124,24 @@ export async function getContractDocuments(
   return data.data;
 }
 
-export async function getContractCertificateExpiry(id: number): Promise<string | null> {
-  const { data } = await api.get<{ data: { fecha_vencimiento: string | null } }>(
+export async function getContractCertificateData(
+  id: number
+): Promise<{ fecha_vencimiento: string | null; pin: string | null }> {
+  const { data } = await api.get<{ data: { fecha_vencimiento: string | null; pin: string | null } }>(
     `${ENDPOINT}/${id}/certificado-digital`
   );
-  return data.data.fecha_vencimiento;
+  return data.data;
 }
 
-export async function saveContractCertificateExpiry(id: number, fechaVencimiento: string): Promise<void> {
-  await api.put(`${ENDPOINT}/${id}/certificado-digital`, { fecha_vencimiento: fechaVencimiento });
+export async function saveContractCertificateData(
+  id: number,
+  fechaVencimiento: string,
+  pin: string
+): Promise<void> {
+  await api.put(`${ENDPOINT}/${id}/certificado-digital`, {
+    fecha_vencimiento: fechaVencimiento,
+    pin,
+  });
 }
 
 export async function downloadContractDocument(id: number): Promise<Blob> {

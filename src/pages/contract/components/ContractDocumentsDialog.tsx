@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, FileUp, Loader2, Trash2, X } from "lucide-react";
+import { Download, Eye, EyeOff, FileUp, Loader2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -52,6 +52,7 @@ export default function ContractDocumentsDialog({
   const [uploading, setUploading] = useState(false);
   const [category, setCategory] = useState<ContratoDocumentoResource["categoria"]>("alta_servicio");
   const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
   const [expirationDate, setExpirationDate] = useState("");
   const [savingExpiry, setSavingExpiry] = useState(false);
 
@@ -92,6 +93,7 @@ export default function ContractDocumentsDialog({
       setDocuments((current) => [...uploaded, ...current]);
       setSelectedFiles([]);
       setPin("");
+      setShowPin(false);
       setExpirationDate("");
       successToast("Documentos subidos correctamente.");
     } catch (error: any) {
@@ -159,7 +161,27 @@ export default function ContractDocumentsDialog({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="text-sm font-semibold">PIN del certificado</label>
-                  <input type="password" value={pin} onChange={(event) => setPin(event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                  <div className="relative mt-1">
+                    <input
+                      type={showPin ? "text" : "password"}
+                      value={pin}
+                      onChange={(event) => setPin(event.target.value)}
+                      aria-label="PIN del certificado"
+                      className="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={showPin ? "Ocultar PIN" : "Mostrar PIN"}
+                      aria-pressed={showPin}
+                      title={showPin ? "Ocultar PIN" : "Mostrar PIN"}
+                      onClick={() => setShowPin((visible) => !visible)}
+                      className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
                 </div>
                 <div>
                   <label className="text-sm font-semibold">Fecha de vencimiento</label>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Download, FileUp, Loader2, Trash2, X } from "lucide-react";
+import { Download, Eye, EyeOff, FileUp, Loader2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -51,6 +52,7 @@ export default function ContractDocumentsDialog({
   const [uploading, setUploading] = useState(false);
   const [category, setCategory] = useState<ContratoDocumentoResource["categoria"]>("alta_servicio");
   const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
   const [expirationDate, setExpirationDate] = useState("");
   const [savingExpiry, setSavingExpiry] = useState(false);
 
@@ -91,6 +93,7 @@ export default function ContractDocumentsDialog({
       setDocuments((current) => [...uploaded, ...current]);
       setSelectedFiles([]);
       setPin("");
+      setShowPin(false);
       setExpirationDate("");
       successToast("Documentos subidos correctamente.");
     } catch (error: any) {
@@ -127,26 +130,26 @@ export default function ContractDocumentsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
+        <DialogHeader className="min-w-0 shrink-0 border-b px-4 py-4 pr-12 text-left sm:px-6">
           <DialogTitle className="flex items-center gap-2">
             <FileUp className="h-5 w-5 text-primary" />
             Subir documentos
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words pr-2">
             Adjunta el alta y cualquier otro documento del contrato {contractNumber || ""}.
             El cliente podrá consultarlos desde su portal.
           </DialogDescription>
         </DialogHeader>
 
-          <div className="space-y-5">
-          <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
-            <div>
+        <div className="min-h-0 min-w-0 w-full flex-1 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+          <div className="grid min-w-0 gap-3 rounded-lg border bg-muted/30 p-3">
+            <div className="min-w-0">
               <label className="text-sm font-semibold">Categoría del documento</label>
               <select
                 value={category}
                 onChange={(event) => setCategory(event.target.value as ContratoDocumentoResource["categoria"])}
-                className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                className="mt-1 h-10 w-full min-w-0 max-w-full rounded-md border bg-background px-3 text-sm"
               >
                 <option value="alta_servicio">Alta de servicio</option>
                 <option value="facturacion_electronica">Alta de facturación electrónica</option>
@@ -155,12 +158,32 @@ export default function ContractDocumentsDialog({
               </select>
             </div>
             {category === "certificado_digital" && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div className="min-w-0">
                   <label className="text-sm font-semibold">PIN del certificado</label>
-                  <input type="password" value={pin} onChange={(event) => setPin(event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                  <div className="relative mt-1">
+                    <input
+                      type={showPin ? "text" : "password"}
+                      value={pin}
+                      onChange={(event) => setPin(event.target.value)}
+                      aria-label="PIN del certificado"
+                      className="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={showPin ? "Ocultar PIN" : "Mostrar PIN"}
+                      aria-pressed={showPin}
+                      title={showPin ? "Ocultar PIN" : "Mostrar PIN"}
+                      onClick={() => setShowPin((visible) => !visible)}
+                      className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="text-sm font-semibold">Fecha de vencimiento</label>
                   <input type="date" value={expirationDate} onChange={(event) => setExpirationDate(event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" />
                 </div>
@@ -177,7 +200,7 @@ export default function ContractDocumentsDialog({
             )}
           </div>
 
-          <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-5 text-center hover:bg-primary/10">
+          <label className="flex min-h-32 w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-5 text-center hover:bg-primary/10">
             <FileUp className="h-8 w-8 text-primary" />
             <span className="font-semibold">Seleccionar documentos</span>
             <span className="text-xs text-muted-foreground">
@@ -193,7 +216,7 @@ export default function ContractDocumentsDialog({
           </label>
 
           {selectedFiles.length > 0 && (
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="min-w-0 space-y-2 rounded-lg border p-3">
               <p className="text-sm font-semibold">Pendientes de subir</p>
               {selectedFiles.map((file) => (
                 <div key={file.name + "-" + file.size} className="flex items-center justify-between gap-2 text-sm">
@@ -203,14 +226,10 @@ export default function ContractDocumentsDialog({
                   </Button>
                 </div>
               ))}
-              <Button type="button" onClick={handleUpload} disabled={uploading}>
-                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                Subir seleccionados
-              </Button>
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <p className="text-sm font-semibold">Documentos disponibles</p>
             {loading ? (
               <p className="text-sm text-muted-foreground">Cargando documentos...</p>
@@ -220,7 +239,7 @@ export default function ContractDocumentsDialog({
               </p>
             ) : (
               documents.map((document) => (
-                <div key={document.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div key={document.id} className="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border p-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{document.nombre_original}</p>
                     <p className="text-xs text-muted-foreground">{categoryLabel[document.categoria]} · {formatSize(document.tamanio)}</p>
@@ -238,6 +257,20 @@ export default function ContractDocumentsDialog({
             )}
           </div>
         </div>
+
+        {selectedFiles.length > 0 && (
+          <DialogFooter className="shrink-0 border-t bg-background px-4 py-3 sm:px-6">
+            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs text-muted-foreground">
+                {selectedFiles.length} archivo{selectedFiles.length === 1 ? "" : "s"} seleccionado{selectedFiles.length === 1 ? "" : "s"}
+              </span>
+              <Button type="button" className="w-full sm:w-auto" onClick={handleUpload} disabled={uploading}>
+                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                {uploading ? "Subiendo..." : "Subir seleccionados"}
+              </Button>
+            </div>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

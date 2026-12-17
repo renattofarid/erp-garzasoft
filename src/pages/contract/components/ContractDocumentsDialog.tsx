@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -127,8 +128,8 @@ export default function ContractDocumentsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
+        <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 text-left sm:px-6">
           <DialogTitle className="flex items-center gap-2">
             <FileUp className="h-5 w-5 text-primary" />
             Subir documentos
@@ -139,7 +140,7 @@ export default function ContractDocumentsDialog({
           </DialogDescription>
         </DialogHeader>
 
-          <div className="space-y-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
           <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
             <div>
               <label className="text-sm font-semibold">Categoría del documento</label>
@@ -203,10 +204,6 @@ export default function ContractDocumentsDialog({
                   </Button>
                 </div>
               ))}
-              <Button type="button" onClick={handleUpload} disabled={uploading}>
-                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                Subir seleccionados
-              </Button>
             </div>
           )}
 
@@ -238,6 +235,20 @@ export default function ContractDocumentsDialog({
             )}
           </div>
         </div>
+
+        {selectedFiles.length > 0 && (
+          <DialogFooter className="shrink-0 border-t bg-background px-4 py-3 sm:px-6">
+            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs text-muted-foreground">
+                {selectedFiles.length} archivo{selectedFiles.length === 1 ? "" : "s"} seleccionado{selectedFiles.length === 1 ? "" : "s"}
+              </span>
+              <Button type="button" className="w-full sm:w-auto" onClick={handleUpload} disabled={uploading}>
+                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                {uploading ? "Subiendo..." : "Subir seleccionados"}
+              </Button>
+            </div>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

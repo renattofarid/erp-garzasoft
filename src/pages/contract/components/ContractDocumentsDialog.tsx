@@ -130,26 +130,26 @@ export default function ContractDocumentsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
-        <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 text-left sm:px-6">
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]">
+        <DialogHeader className="min-w-0 shrink-0 border-b px-4 py-4 pr-12 text-left sm:px-6">
           <DialogTitle className="flex items-center gap-2">
             <FileUp className="h-5 w-5 text-primary" />
             Subir documentos
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words pr-2">
             Adjunta el alta y cualquier otro documento del contrato {contractNumber || ""}.
             El cliente podrá consultarlos desde su portal.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
-          <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
-            <div>
+        <div className="min-h-0 min-w-0 w-full flex-1 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+          <div className="grid min-w-0 gap-3 rounded-lg border bg-muted/30 p-3">
+            <div className="min-w-0">
               <label className="text-sm font-semibold">Categoría del documento</label>
               <select
                 value={category}
                 onChange={(event) => setCategory(event.target.value as ContratoDocumentoResource["categoria"])}
-                className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                className="mt-1 h-10 w-full min-w-0 max-w-full rounded-md border bg-background px-3 text-sm"
               >
                 <option value="alta_servicio">Alta de servicio</option>
                 <option value="facturacion_electronica">Alta de facturación electrónica</option>
@@ -158,8 +158,8 @@ export default function ContractDocumentsDialog({
               </select>
             </div>
             {category === "certificado_digital" && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div className="min-w-0">
                   <label className="text-sm font-semibold">PIN del certificado</label>
                   <div className="relative mt-1">
                     <input
@@ -183,7 +183,7 @@ export default function ContractDocumentsDialog({
                     </Button>
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="text-sm font-semibold">Fecha de vencimiento</label>
                   <input type="date" value={expirationDate} onChange={(event) => setExpirationDate(event.target.value)} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" />
                 </div>
@@ -200,7 +200,7 @@ export default function ContractDocumentsDialog({
             )}
           </div>
 
-          <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-5 text-center hover:bg-primary/10">
+          <label className="flex min-h-32 w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-5 text-center hover:bg-primary/10">
             <FileUp className="h-8 w-8 text-primary" />
             <span className="font-semibold">Seleccionar documentos</span>
             <span className="text-xs text-muted-foreground">
@@ -216,7 +216,7 @@ export default function ContractDocumentsDialog({
           </label>
 
           {selectedFiles.length > 0 && (
-            <div className="space-y-2 rounded-lg border p-3">
+            <div className="min-w-0 space-y-2 rounded-lg border p-3">
               <p className="text-sm font-semibold">Pendientes de subir</p>
               {selectedFiles.map((file) => (
                 <div key={file.name + "-" + file.size} className="flex items-center justify-between gap-2 text-sm">
@@ -229,7 +229,7 @@ export default function ContractDocumentsDialog({
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <p className="text-sm font-semibold">Documentos disponibles</p>
             {loading ? (
               <p className="text-sm text-muted-foreground">Cargando documentos...</p>
@@ -239,7 +239,7 @@ export default function ContractDocumentsDialog({
               </p>
             ) : (
               documents.map((document) => (
-                <div key={document.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div key={document.id} className="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border p-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{document.nombre_original}</p>
                     <p className="text-xs text-muted-foreground">{categoryLabel[document.categoria]} · {formatSize(document.tamanio)}</p>

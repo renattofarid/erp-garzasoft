@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2, Eye, FileCheck2 } from "lucide-react";
+import { Search, Send, RefreshCcw, AlertCircle, Info, Plus, Trash2, CircleDollarSign, FilePlus2, Eye, FileCheck2, Download } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { WhatsAppIcon, PdfIcon, ZipIcon } from "@/components/icons/DocumentIcons";
 import TitleComponent from "@/components/TitleComponent";
@@ -132,6 +132,29 @@ function obtenerRucClienteCuenta(cliente?: CuentasPorCobrarResource["contrato"][
     || cliente?.parent_cliente?.ruc
     || cliente?.parent_cliente?.parent_cliente?.ruc
     || null;
+}
+
+function obtenerConceptosCuota(cuota: CuentasPorCobrarResource) {
+  const fecha = new Date(`${cuota.fecha_vencimiento}T00:00:00`);
+  const mes = new Intl.DateTimeFormat("es-PE", { month: "long" }).format(fecha).toLocaleUpperCase("es-PE");
+  const anio = String(fecha.getFullYear());
+  const periodo = `${mes} ${anio}`;
+  const periodicidad = cuota.contrato.periodicidad_cuota === "anual" ? "ANUAL" : "MENSUAL";
+  const items = (cuota.contrato.contrato_producto_modulos || [])
+    .filter((item) => Number(item.precio) > 0)
+    .map((item) => {
+      const nombreModulo = item.modulo?.nombre || item.producto?.nombre || `MÓDULO ${item.modulo_id}`;
+      const descripcionPorDefecto = `CUOTA ${periodicidad} DE ${periodo} POR USO DE MÓDULO DE ${nombreModulo.toLocaleUpperCase("es-PE")}`;
+      const plantilla = item.modulo?.descripcion_comprobante?.trim() || descripcionPorDefecto;
+      return {
+        concepto: plantilla.replace(/\{MES\}/gi, mes).replace(/\{AÑO\}|\{ANIO\}/gi, anio),
+        monto: Number(item.precio),
+      };
+    });
+  return items.length ? items : [{
+    concepto: `Cuota del contrato ${cuota.contrato.numero} - vencimiento ${cuota.fecha_vencimiento}`,
+    monto: Number(cuota.monto_total),
+  }];
 }
 
 export default function InvoicingPage() {
@@ -513,6 +536,49 @@ export default function InvoicingPage() {
     } finally {
       setMasivoPreviewLoading(false);
     }
+  };
+
+  const descargarCuotasExcel = () => {
+    if (masivoCuotasDisponibles.length === 0) {
+      errorToast("No hay cuotas disponibles para exportar.");
+      return;
+    }
+
+    const escaparXml = (value: unknown) => String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+    const maxConceptos = Math.max(1, ...masivoCuotasDisponibles.map((cuota) => obtenerConceptosCuota(cuota).length));
+    const encabezados = ["RUC", "RAZON SOCIAL", ...Array.from({ length: maxConceptos }, (_, index) => [`CONCEPTO${index + 1}`, `MONTO${index + 1}`]).flat()];
+    const celdaTexto = (value: unknown) => `<Cell><Data ss:Type="String">${escaparXml(value)}</Data></Cell>`;
+    const celdaMonto = (value: number) => `<Cell ss:StyleID="Monto"><Data ss:Type="Number">${Number(value || 0).toFixed(2)}</Data></Cell>`;
+    const filas = [
+      `<Row>${encabezados.map(celdaTexto).join("")}</Row>`,
+      ...masivoCuotasDisponibles.map((cuota) => {
+        const cliente = cuota.contrato.cliente;
+        const nombre = cliente.razon_social || cliente.nombre_comercial || cliente.nombre_cliente || cliente.dueno_nombre || `Cliente ${cliente.id}`;
+        const conceptos = obtenerConceptosCuota(cuota);
+        const celdas = [celdaTexto(obtenerRucClienteCuenta(cliente)), celdaTexto(nombre)];
+        for (let index = 0; index < maxConceptos; index += 1) {
+          const concepto = conceptos[index];
+          celdas.push(concepto ? celdaTexto(concepto.concepto) : celdaTexto(""));
+          celdas.push(concepto ? celdaMonto(concepto.monto) : celdaTexto(""));
+        }
+        return `<Row>${celdas.join("")}</Row>`;
+      }),
+    ];
+    const workbook = `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Monto"><NumberFormat ss:Format="0.00"/></Style></Styles><Worksheet ss:Name="Cuotas por facturar"><Table>${filas.join("")}</Table></Worksheet></Workbook>`;
+    const blob = new Blob(["\ufeff", workbook], { type: "application/vnd.ms-excel;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `cuotas-por-facturar-${new Date().toISOString().slice(0, 10)}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   useEffect(() => () => {
@@ -1080,6 +1146,7 @@ export default function InvoicingPage() {
               <div className="min-w-[260px] flex-1 space-y-2"><Label htmlFor="buscar-cuota-masiva">Buscar cuotas</Label><div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="buscar-cuota-masiva" className="pl-9" placeholder="Cliente, RUC, cuota, contrato, fecha o monto" value={masivoBusqueda} onChange={(event) => setMasivoBusqueda(event.target.value)} /></div></div>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-sm text-muted-foreground">{masivoCuotasFiltradas.length} resultado(s) · {masivoCuotaIds.length} seleccionadas</p>
+                <Button type="button" variant="outline" onClick={descargarCuotasExcel} disabled={masivoCuotasLoading || masivoCuotasDisponibles.length === 0}><Download className="mr-2 size-4" />Descargar Excel</Button>
                 <Button type="button" variant="outline" onClick={() => setMasivoCuotaIds(todasLasCuotasSeleccionadas ? masivoCuotaIds.filter((id) => !masivoCuotasFiltradas.some((cuota) => cuota.id === id)) : [...new Set([...masivoCuotaIds, ...masivoCuotasFiltradas.map((cuota) => cuota.id)])])} disabled={masivoCuotasLoading || masivoCuotasFiltradas.length === 0}>{todasLasCuotasSeleccionadas ? "Deseleccionar resultados" : "Seleccionar resultados"}</Button>
               </div>
             </div>

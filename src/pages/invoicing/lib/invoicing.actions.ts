@@ -37,6 +37,14 @@ export async function generarFacturaDeCuota(cuotaId: number, serie = "F010"): Pr
   return data.data;
 }
 
+export async function getPreviewFacturaCuotaPdf(cuotaId: number, serie = "F010"): Promise<Blob> {
+  const { data } = await api.get<Blob>(`cuotas/${cuotaId}/factura-preview-pdf`, {
+    params: { serie },
+    responseType: "blob",
+  });
+  return data;
+}
+
 export async function crearComprobanteLibre(
   payload: ComprobanteLibrePayload
 ): Promise<ComprobanteResource> {

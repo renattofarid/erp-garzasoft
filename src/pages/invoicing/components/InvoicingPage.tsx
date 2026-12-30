@@ -48,6 +48,7 @@ import {
   asignarComprobanteACuentaPorCobrar,
   getCuentasPorCobrarDisponibles,
   generarFacturaDeCuota,
+  getPreviewFacturaCuotaPdf,
 } from "../lib/invoicing.actions";
 import {
   ComprobanteResource,
@@ -133,28 +134,6 @@ function obtenerRucClienteCuenta(cliente?: CuentasPorCobrarResource["contrato"][
     || null;
 }
 
-function obtenerDetallesVistaPrevia(cuota: CuentasPorCobrarResource) {
-  const fecha = new Date(`${cuota.fecha_vencimiento}T00:00:00`);
-  const mes = new Intl.DateTimeFormat("es-PE", { month: "long" }).format(fecha).toLocaleUpperCase("es-PE");
-  const anio = String(fecha.getFullYear());
-  const periodicidad = cuota.contrato.periodicidad_cuota === "anual" ? "ANUAL" : "MENSUAL";
-  const items = (cuota.contrato.contrato_producto_modulos || [])
-    .filter((item) => Number(item.precio) > 0)
-    .map((item) => {
-      const nombre = item.modulo?.nombre || item.producto?.nombre || `Módulo ${item.modulo_id}`;
-      const plantilla = item.modulo?.descripcion_comprobante?.trim()
-        || `CUOTA ${periodicidad} DE ${mes} ${anio} POR USO DE MÓDULO DE ${nombre.toLocaleUpperCase("es-PE")}`;
-      return {
-        descripcion: plantilla.replace(/\\{MES\\}/gi, mes).replace(/\\{AÑO\\}|\\{ANIO\\}/gi, anio),
-        importe: Number(item.precio),
-      };
-    });
-  return items.length ? items : [{
-    descripcion: `Cuota del contrato ${cuota.contrato.numero} - vencimiento ${cuota.fecha_vencimiento}`,
-    importe: Number(cuota.monto_total),
-  }];
-}
-
 export default function InvoicingPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
@@ -194,11 +173,29 @@ export default function InvoicingPage() {
   const [masivoCuotasLoading, setMasivoCuotasLoading] = useState(false);
   const [masivoCuotaIds, setMasivoCuotaIds] = useState<number[]>([]);
   const [masivoPreview, setMasivoPreview] = useState<CuentasPorCobrarResource | null>(null);
+  const [masivoPreviewPdfUrl, setMasivoPreviewPdfUrl] = useState<string | null>(null);
+  const [masivoPreviewLoading, setMasivoPreviewLoading] = useState(false);
   const [masivoResultados, setMasivoResultados] = useState<Array<{ cuota: CuentasPorCobrarResource; comprobante?: ComprobanteResource; error?: string }>>([]);
   const [masivoEmitiendo, setMasivoEmitiendo] = useState(false);
   const [masivoSerie, setMasivoSerie] = useState("F010");
   const masivoCuotasDisponibles = useMemo(
-    () => masivoCuotas.filter((cuota) => !cuota.comprobante && cuota.monto_pendiente > 0 && !cuota.contrato?.no_facturado && !cuota.contrato?.no_facturado_efectivo && /^\d{11}$/.test(obtenerRucClienteCuenta(cuota.contrato?.cliente) || "")),
+    () => {
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+      const limite = new Date(hoy);
+      limite.setDate(limite.getDate() + 30);
+
+      return masivoCuotas.filter((cuota) => {
+        const vencimiento = new Date(`${cuota.fecha_vencimiento}T00:00:00`);
+        return !cuota.comprobante
+          && cuota.monto_pendiente > 0
+          && vencimiento >= hoy
+          && vencimiento <= limite
+          && !cuota.contrato?.no_facturado
+          && !cuota.contrato?.no_facturado_efectivo
+          && /^\d{11}$/.test(obtenerRucClienteCuenta(cuota.contrato?.cliente) || "");
+      });
+    },
     [masivoCuotas]
   );
   const todasLasCuotasSeleccionadas = masivoCuotasDisponibles.length > 0
@@ -471,6 +468,25 @@ export default function InvoicingPage() {
       errorToast("No se pudo abrir el PDF de la factura.");
     }
   };
+
+  const simularFacturaPdf = async (cuota: CuentasPorCobrarResource) => {
+    setMasivoPreview(cuota);
+    setMasivoPreviewPdfUrl(null);
+    setMasivoPreviewLoading(true);
+    try {
+      const blob = await getPreviewFacturaCuotaPdf(cuota.id, masivoSerie);
+      setMasivoPreviewPdfUrl(URL.createObjectURL(blob));
+    } catch (error: any) {
+      setMasivoPreview(null);
+      errorToast(error?.response?.data?.message || "No se pudo generar la simulación PDF.");
+    } finally {
+      setMasivoPreviewLoading(false);
+    }
+  };
+
+  useEffect(() => () => {
+    if (masivoPreviewPdfUrl) URL.revokeObjectURL(masivoPreviewPdfUrl);
+  }, [masivoPreviewPdfUrl]);
 
   const handleReenviar = async () => {
     try {
@@ -1031,7 +1047,7 @@ export default function InvoicingPage() {
             <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
               <div className="space-y-2"><Label htmlFor="serie-masiva">Serie de factura</Label><Input id="serie-masiva" className="w-32" value={masivoSerie} onChange={(event) => setMasivoSerie(event.target.value.toUpperCase())} /></div>
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm text-muted-foreground">{masivoCuotasDisponibles.length} cuentas disponibles · {masivoCuotaIds.length} seleccionadas</p>
+                <p className="text-sm text-muted-foreground">{masivoCuotasDisponibles.length} cuotas sin factura que vencen en los próximos 30 días · {masivoCuotaIds.length} seleccionadas</p>
                 <Button type="button" variant="outline" onClick={() => setMasivoCuotaIds(todasLasCuotasSeleccionadas ? [] : masivoCuotasDisponibles.map((cuota) => cuota.id))} disabled={masivoCuotasLoading || masivoCuotasDisponibles.length === 0}>{todasLasCuotasSeleccionadas ? "Deseleccionar todas" : "Seleccionar todas"}</Button>
               </div>
             </div>
@@ -1045,7 +1061,7 @@ export default function InvoicingPage() {
                       <Checkbox checked={masivoCuotaIds.includes(cuota.id)} onCheckedChange={() => toggleMasivoCuota(cuota.id)} />
                       <span className="min-w-0 flex-1"><span className="block font-semibold">{nombre}</span><span className="block text-sm text-muted-foreground">Cuota #{cuota.id} · Contrato {cuota.contrato.numero} · Vence {cuota.fecha_vencimiento}</span><span className="block text-sm font-medium">Saldo: S/ {Number(cuota.monto_pendiente).toFixed(2)}</span></span>
                     </label>
-                    <Button size="sm" variant="outline" className="mt-3" onClick={() => setMasivoPreview(cuota)}><Eye className="mr-2 size-4" />Simular factura</Button>
+                    <Button size="sm" variant="outline" className="mt-3" onClick={() => void simularFacturaPdf(cuota)}><Eye className="mr-2 size-4" />Simular factura</Button>
                   </div>;
                 })}
               </div>
@@ -1056,10 +1072,10 @@ export default function InvoicingPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(masivoPreview)} onOpenChange={(open) => !open && setMasivoPreview(null)}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader><DialogTitle>Simulación de factura</DialogTitle><DialogDescription>Revisión previa basada en la cuenta por cobrar. No crea ni envía comprobantes.</DialogDescription></DialogHeader>
-          {masivoPreview && <div className="space-y-3 rounded-lg border bg-white p-6 text-sm text-slate-900"><div className="border-b pb-3"><p className="text-lg font-bold">FACTURA ELECTRÓNICA · {masivoSerie}</p><p>Cliente: {masivoPreview.contrato.cliente.razon_social || masivoPreview.contrato.cliente.nombre_comercial || masivoPreview.contrato.cliente.dueno_nombre}</p><p>RUC: {obtenerRucClienteCuenta(masivoPreview.contrato.cliente)}</p></div><div><p className="font-semibold">Cuota #{masivoPreview.id} · Contrato {masivoPreview.contrato.numero}</p><div className="mt-2 space-y-2">{obtenerDetallesVistaPrevia(masivoPreview).map((detalle, index) => <div key={index} className="flex justify-between gap-4"><span>{detalle.descripcion}</span><span className="whitespace-nowrap">S/ {detalle.importe.toFixed(2)}</span></div>)}</div><p className="mt-2 text-right font-bold">Total estimado: S/ {obtenerDetallesVistaPrevia(masivoPreview).reduce((total, detalle) => total + detalle.importe, 0).toFixed(2)}</p><p className="text-right text-xs text-slate-500">Saldo pendiente: S/ {Number(masivoPreview.monto_pendiente).toFixed(2)}</p></div><p className="border-t pt-3 text-xs text-slate-500">La factura real toma las descripciones de los módulos del contrato y el importe de la cuota. Esta simulación no reserva correlativo ni contacta al facturador.</p></div>}
+      <Dialog open={Boolean(masivoPreview)} onOpenChange={(open) => { if (!open) { setMasivoPreview(null); setMasivoPreviewPdfUrl(null); } }}>
+        <DialogContent className="flex h-[90vh] w-[92vw] max-w-[92vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[92vw]">
+          <DialogHeader className="shrink-0 border-b px-6 py-4"><DialogTitle>Simulación PDF de factura</DialogTitle><DialogDescription>{masivoPreview ? `Cuota #${masivoPreview.id} · Contrato ${masivoPreview.contrato.numero}. Vista previa: no guarda ni emite comprobantes.` : "Generando vista previa..."}</DialogDescription></DialogHeader>
+          <div className="min-h-0 flex-1 bg-muted/40 p-2">{masivoPreviewLoading ? <div className="grid h-full place-items-center text-muted-foreground">Generando PDF de simulación...</div> : masivoPreviewPdfUrl ? <iframe title="PDF de simulación de factura" src={masivoPreviewPdfUrl} className="h-full w-full rounded-md border bg-white" /> : <div className="grid h-full place-items-center text-muted-foreground">No se pudo cargar el PDF.</div>}</div>
         </DialogContent>
       </Dialog>
 

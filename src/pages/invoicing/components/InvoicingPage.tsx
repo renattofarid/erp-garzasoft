@@ -38,7 +38,6 @@ import {
   getClientDisplayName,
 } from "@/pages/client/lib/client.interface";
 import {
-  emitirMasivo,
   crearNuevaFacturaConNuevoCorrelativo,
   getComprobantes,
   getComprobantePdf,
@@ -48,10 +47,10 @@ import {
   crearComprobanteLibre,
   asignarComprobanteACuentaPorCobrar,
   getCuentasPorCobrarDisponibles,
+  generarFacturaDeCuota,
 } from "../lib/invoicing.actions";
 import {
   ComprobanteResource,
-  EmisionMasivaPayload,
   ComprobanteLibrePayload,
   InvoicingDescription,
   InvoicingIconName,
@@ -61,6 +60,7 @@ import {
 import { WhatsAppComprobanteModal } from "./WhatsAppComprobanteModal";
 import { ComprobanteRecoveryDialog } from "./ComprobanteRecoveryDialog";
 import { CuentasPorCobrarResource } from "@/pages/accounts-receivable/lib/accounts-receivable.interface";
+import { getCuentasPorCobrar } from "@/pages/accounts-receivable/lib/accounts-receivable.actions";
 
 const estadoColor: Record<string, string> = {
   E: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30",
@@ -133,6 +133,28 @@ function obtenerRucClienteCuenta(cliente?: CuentasPorCobrarResource["contrato"][
     || null;
 }
 
+function obtenerDetallesVistaPrevia(cuota: CuentasPorCobrarResource) {
+  const fecha = new Date(`${cuota.fecha_vencimiento}T00:00:00`);
+  const mes = new Intl.DateTimeFormat("es-PE", { month: "long" }).format(fecha).toLocaleUpperCase("es-PE");
+  const anio = String(fecha.getFullYear());
+  const periodicidad = cuota.contrato.periodicidad_cuota === "anual" ? "ANUAL" : "MENSUAL";
+  const items = (cuota.contrato.contrato_producto_modulos || [])
+    .filter((item) => Number(item.precio) > 0)
+    .map((item) => {
+      const nombre = item.modulo?.nombre || item.producto?.nombre || `Módulo ${item.modulo_id}`;
+      const plantilla = item.modulo?.descripcion_comprobante?.trim()
+        || `CUOTA ${periodicidad} DE ${mes} ${anio} POR USO DE MÓDULO DE ${nombre.toLocaleUpperCase("es-PE")}`;
+      return {
+        descripcion: plantilla.replace(/\\{MES\\}/gi, mes).replace(/\\{AÑO\\}|\\{ANIO\\}/gi, anio),
+        importe: Number(item.precio),
+      };
+    });
+  return items.length ? items : [{
+    descripcion: `Cuota del contrato ${cuota.contrato.numero} - vencimiento ${cuota.fecha_vencimiento}`,
+    importe: Number(cuota.monto_total),
+  }];
+}
+
 export default function InvoicingPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
@@ -168,6 +190,13 @@ export default function InvoicingPage() {
   const [viewAccountOpen, setViewAccountOpen] = useState(false);
   const [viewAccountComprobante, setViewAccountComprobante] = useState<ComprobanteResource | null>(null);
   const [reissueLoadingId, setReissueLoadingId] = useState<number | null>(null);
+  const [masivoCuotas, setMasivoCuotas] = useState<CuentasPorCobrarResource[]>([]);
+  const [masivoCuotasLoading, setMasivoCuotasLoading] = useState(false);
+  const [masivoCuotaIds, setMasivoCuotaIds] = useState<number[]>([]);
+  const [masivoPreview, setMasivoPreview] = useState<CuentasPorCobrarResource | null>(null);
+  const [masivoResultados, setMasivoResultados] = useState<Array<{ cuota: CuentasPorCobrarResource; comprobante?: ComprobanteResource; error?: string }>>([]);
+  const [masivoEmitiendo, setMasivoEmitiendo] = useState(false);
+  const [masivoSerie, setMasivoSerie] = useState("F010");
 
   const [comprobantes, setComprobantes] = useState<ComprobanteResource[]>([]);
   const comprobantesRequestVersion = useRef(0);
@@ -186,42 +215,7 @@ export default function InvoicingPage() {
     detalles: [{ descripcion: "", cantidad: 1, precio_unitario: 0, tipo_igv: "10", unidad: "NIU" }],
   });
 
-  const [form, setForm] = useState<EmisionMasivaPayload>({
-    cliente_ids: [],
-    tipo_documento: "F",
-    serie: "F010",
-    moneda: "PEN",
-    forma_pago: "C",
-    emitir: true,
-    detalles: [
-      {
-        descripcion: "Servicio de desarrollo de software",
-        cantidad: 1,
-        precio_unitario: 100,
-        tipo_igv: "10",
-        unidad: "NIU",
-      },
-    ],
-  });
-
   const clientesFacturables = useMemo(() => listarClientesFacturables(clientes), [clientes]);
-
-  const selectedClientes = useMemo(
-    () => clientesFacturables.map(({ cliente, ruc }) => ({ ...cliente, ruc: cliente.ruc || ruc })).filter((cliente) => form.cliente_ids.includes(cliente.id)),
-    [clientesFacturables, form.cliente_ids]
-  );
-
-  const clientesVisibles = useMemo(() => {
-    return clientesFacturables.map(({ cliente, ruc }) => ({ ...cliente, ruc: cliente.ruc || ruc })).filter((cliente) => {
-      if (cliente.no_facturado_efectivo) return false;
-      return form.tipo_documento !== "F" || /^\d{11}$/.test(cliente.ruc || "");
-    });
-  }, [clientesFacturables, form.tipo_documento]);
-
-  const clientesNoFacturados = useMemo(
-    () => clientes.filter((cliente) => cliente.no_facturado_efectivo).length,
-    [clientes]
-  );
 
   const freeClientsFiltered = useMemo(() => {
     const query = freeClientQuery.trim().toLowerCase();
@@ -341,37 +335,6 @@ export default function InvoicingPage() {
       .catch(() => errorToast("No se pudieron cargar los clientes."));
   }, []);
 
-  useEffect(() => {
-    setForm((current) => ({
-      ...current,
-      cliente_ids: current.cliente_ids.filter((clienteId) =>
-        clientesFacturables.some(
-          ({ cliente, ruc }) =>
-            cliente.id === clienteId &&
-            !cliente.no_facturado_efectivo &&
-            (form.tipo_documento !== "F" || /^\d{11}$/.test(cliente.ruc || ruc || ""))
-        )
-      ),
-    }));
-  }, [form.tipo_documento, clientesFacturables]);
-
-  const toggleCliente = (id: number) => {
-    setForm((current) => ({
-      ...current,
-      cliente_ids: current.cliente_ids.includes(id)
-        ? current.cliente_ids.filter((clienteId) => clienteId !== id)
-        : [...current.cliente_ids, id],
-    }));
-  };
-
-  const updateTipoDocumento = (tipo: TipoDocumento) => {
-    setForm((current) => ({
-      ...current,
-      tipo_documento: tipo,
-      serie: tipo === "F" ? "F010" : "B001",
-    }));
-  };
-
   const updateFreeTipoDocumento = (tipo: TipoDocumento) => {
     setFreeForm((current) => ({ ...current, tipo_documento: tipo, serie: tipo === "F" ? "F010" : "B001" }));
   };
@@ -447,30 +410,59 @@ export default function InvoicingPage() {
   };
 
   const submitMasivo = async () => {
-    if (form.cliente_ids.length === 0) {
-      errorToast("Selecciona al menos un cliente.");
+    if (masivoCuotaIds.length === 0) {
+      errorToast("Selecciona al menos una cuenta por cobrar.");
       return;
     }
-
+    setMasivoEmitiendo(true);
+    setMasivoResultados([]);
+    const resultados: typeof masivoResultados = [];
     try {
-      const response = await emitirMasivo(form);
-      const errores = response.data.filter((item) => !item.ok);
-      if (errores.length > 0) {
-        errorToast(
-          `Proceso terminado con ${errores.length} error(es).`,
-          errores[0]?.message || "Revisa los clientes sin RUC si emitiste factura."
-        );
-      } else {
-        successToast("Comprobantes emitidos correctamente.");
+      for (const cuotaId of masivoCuotaIds) {
+        const cuota = masivoCuotas.find((item) => item.id === cuotaId);
+        if (!cuota) continue;
+        try {
+          const comprobante = await generarFacturaDeCuota(cuota.id, masivoSerie);
+          resultados.push({ cuota, comprobante });
+        } catch (error: any) {
+          resultados.push({ cuota, error: error?.response?.data?.message || "No se pudo generar la factura." });
+        }
+        setMasivoResultados([...resultados]);
       }
-      setModalOpen(false);
+      const fallidos = resultados.filter((item) => item.error).length;
+      if (fallidos) errorToast(`Finalizado: ${resultados.length - fallidos} correcto(s), ${fallidos} con error.`);
+      else successToast("Facturas generadas desde las cuentas por cobrar seleccionadas.");
       await loadComprobantes();
-    } catch (error: any) {
-      const message =
-        error?.response?.data?.message ||
-        Object.values(error?.response?.data?.errors || {})?.flat()?.[0] ||
-        "Error al emitir comprobantes.";
-      errorToast(String(message));
+    } finally {
+      setMasivoEmitiendo(false);
+    }
+  };
+
+  const cargarCuotasMasivas = async () => {
+    setMasivoCuotasLoading(true);
+    try {
+      const first = await getCuentasPorCobrar({ params: { page: 1, per_page: 100 } });
+      const pages = first.meta?.last_page || 1;
+      const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, index) =>
+        getCuentasPorCobrar({ params: { page: index + 2, per_page: 100 } })
+      ));
+      setMasivoCuotas([...first.data, ...rest.flatMap((page) => page.data)]);
+    } catch {
+      errorToast("No se pudieron cargar las cuentas por cobrar.");
+    } finally {
+      setMasivoCuotasLoading(false);
+    }
+  };
+
+  const toggleMasivoCuota = (id: number) => setMasivoCuotaIds((current) =>
+    current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+  );
+
+  const verPdfMasivo = async (comprobante: ComprobanteResource) => {
+    try {
+      await openPdfFromFetcher(() => getComprobantePdf(comprobante.id), "Generando PDF de la factura...");
+    } catch {
+      errorToast("No se pudo abrir el PDF de la factura.");
     }
   };
 
@@ -596,7 +588,7 @@ export default function InvoicingPage() {
               <Plus className="mr-2 size-4" />
               Crear comprobante libre
             </Button>
-            <Button className="w-full whitespace-nowrap" onClick={() => setModalOpen(true)}>
+            <Button className="w-full whitespace-nowrap" onClick={() => { setModalOpen(true); void cargarCuotasMasivas(); }}>
               <Send className="mr-2 size-4" />
               Emisión masiva
             </Button>
@@ -1024,198 +1016,41 @@ export default function InvoicingPage() {
       </Dialog>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-h-[92vh] w-[94vw] overflow-hidden p-0 sm:max-w-[1180px]">
+        <DialogContent className="max-w-6xl">
           <DialogHeader>
-            <div className="border-b px-6 py-5">
-              <DialogTitle>Emision masiva</DialogTitle>
-              <DialogDescription>
-                Genera un comprobante por cada cliente seleccionado.
-              </DialogDescription>
-            </div>
+            <DialogTitle>Emisión masiva desde cuentas por cobrar</DialogTitle>
+            <DialogDescription>La descripción y el importe se generan desde cada cuota y su contrato.</DialogDescription>
           </DialogHeader>
-
-          <div className="grid max-h-[calc(92vh-152px)] gap-5 overflow-y-auto px-6 py-5 xl:grid-cols-[460px_1fr]">
-            <div className="space-y-4 rounded-xl border bg-card/80 p-5">
-              <div>
-                <h3 className="text-base font-semibold">Datos del comprobante</h3>
-                <p className="text-sm text-muted-foreground">
-                  Define el documento que se emitira para todos los clientes.
-                </p>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Tipo</Label>
-                  <select
-                    value={form.tipo_documento}
-                    onChange={(event) =>
-                      updateTipoDocumento(event.target.value as TipoDocumento)
-                    }
-                    className="h-10 w-full rounded-md border bg-background px-3"
-                  >
-                    <option value="F">Factura</option>
-                    <option value="B">Boleta</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Serie</Label>
-                  <Input
-                    value={form.serie}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        serie: event.target.value.toUpperCase(),
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Forma de pago</Label>
-                  <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">Contado</div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Moneda</Label>
-                  <Input
-                    value={form.moneda}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        moneda: event.target.value.toUpperCase(),
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Descripcion / glosa</Label>
-                <Input
-                  placeholder="Glosa o descripcion del servicio a facturar"
-                  value={form.detalles[0].descripcion}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      detalles: [
-                        {
-                          ...current.detalles[0],
-                          descripcion: event.target.value,
-                        },
-                      ],
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Cantidad</Label>
-                  <Input
-                    type="number"
-                    min="1"
-                    value={form.detalles[0].cantidad}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        detalles: [
-                          {
-                            ...current.detalles[0],
-                            cantidad: Number(event.target.value),
-                          },
-                        ],
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Precio unitario (IGV incluido)</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.detalles[0].precio_unitario}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        detalles: [
-                          {
-                            ...current.detalles[0],
-                            precio_unitario: Number(event.target.value),
-                          },
-                        ],
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <label className="flex items-start gap-3 rounded-lg border bg-background/60 p-3 text-sm">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={form.emitir}
-                  onCheckedChange={(checked) =>
-                    setForm((current) => ({
-                      ...current,
-                      emitir: checked === true,
-                    }))
-                  }
-                />
-                <span className="grid gap-1">
-                  <span className="font-medium">Emitir al guardar</span>
-                  <span className="text-xs text-muted-foreground">
-                    Si se desactiva, solo se crea el comprobante pendiente.
-                  </span>
-                </span>
-              </label>
+          <div className="space-y-4 overflow-y-auto px-6 py-4">
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border p-4">
+              <div className="space-y-2"><Label htmlFor="serie-masiva">Serie de factura</Label><Input id="serie-masiva" className="w-32" value={masivoSerie} onChange={(event) => setMasivoSerie(event.target.value.toUpperCase())} /></div>
+              <p className="text-sm text-muted-foreground">Seleccionadas: {masivoCuotaIds.length}. Se excluyen cuentas ya facturadas, sin saldo, sin RUC válido o marcadas “No facturado”.</p>
             </div>
-
-            <div className="space-y-4 rounded-xl border bg-card/80 p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold">Clientes</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Para facturas solo se habilitan clientes con RUC valido.
-                    {clientesNoFacturados > 0 && ` ${clientesNoFacturados} cliente(s) con “No facturado” fueron excluidos.`}
-                  </p>
-                </div>
-                <Badge variant="outline">
-                  {selectedClientes.length} seleccionado(s)
-                </Badge>
-              </div>
-              <div className="grid max-h-[520px] gap-3 overflow-auto pr-1 lg:grid-cols-2">
-                {clientesVisibles.map((cliente) => {
-                  return (
-                    <label
-                      key={cliente.id}
-                      className="flex min-h-[92px] items-start gap-3 rounded-lg border bg-background/60 p-4 text-sm transition-colors hover:bg-sidebar"
-                    >
-                      <Checkbox
-                        checked={form.cliente_ids.includes(cliente.id)}
-                        onCheckedChange={() => toggleCliente(cliente.id)}
-                      />
-                      <span className="grid gap-1">
-                        <span className="font-semibold">
-                          {getClientDisplayName(cliente)}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          RUC: {cliente.ruc || "Sin RUC"}
-                        </span>
-                      </span>
+            {masivoCuotasLoading ? <p className="py-10 text-center text-muted-foreground">Cargando cuentas por cobrar...</p> : (
+              <div className="grid max-h-[45vh] gap-3 overflow-y-auto md:grid-cols-2">
+                {masivoCuotas.filter((cuota) => !cuota.comprobante && cuota.monto_pendiente > 0 && !cuota.contrato?.no_facturado && !cuota.contrato?.no_facturado_efectivo && /^\d{11}$/.test(obtenerRucClienteCuenta(cuota.contrato?.cliente) || "")).map((cuota) => {
+                  const cliente = cuota.contrato.cliente;
+                  const nombre = cliente.razon_social || cliente.nombre_comercial || cliente.nombre_cliente || cliente.dueno_nombre || `Cliente ${cliente.id}`;
+                  return <div key={cuota.id} className="rounded-lg border p-3">
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <Checkbox checked={masivoCuotaIds.includes(cuota.id)} onCheckedChange={() => toggleMasivoCuota(cuota.id)} />
+                      <span className="min-w-0 flex-1"><span className="block font-semibold">{nombre}</span><span className="block text-sm text-muted-foreground">Cuota #{cuota.id} · Contrato {cuota.contrato.numero} · Vence {cuota.fecha_vencimiento}</span><span className="block text-sm font-medium">Saldo: S/ {Number(cuota.monto_pendiente).toFixed(2)}</span></span>
                     </label>
-                  );
+                    <Button size="sm" variant="outline" className="mt-3" onClick={() => setMasivoPreview(cuota)}><Eye className="mr-2 size-4" />Simular factura</Button>
+                  </div>;
                 })}
               </div>
-            </div>
+            )}
+            {masivoResultados.length > 0 && <section className="space-y-2 rounded-lg border p-4"><h3 className="font-semibold">Resultado de emisión</h3>{masivoResultados.map((item) => <div key={item.cuota.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm"><span>Cuota #{item.cuota.id} · Contrato {item.cuota.contrato.numero}: {item.error || item.comprobante?.numero || "Factura creada"}</span>{item.comprobante && <Button size="sm" variant="outline" onClick={() => void verPdfMasivo(item.comprobante!)}><Eye className="mr-2 size-4" />Ver PDF</Button>}</div>)}</section>}
           </div>
+          <div className="flex justify-end gap-2 border-t px-6 py-4"><Button variant="outline" onClick={() => setModalOpen(false)}>Cerrar</Button><Button onClick={() => void submitMasivo()} disabled={masivoEmitiendo || masivoCuotaIds.length === 0}>{masivoEmitiendo ? "Generando facturas..." : `Generar ${masivoCuotaIds.length} factura(s)`}</Button></div>
+        </DialogContent>
+      </Dialog>
 
-          <div className="flex justify-end gap-2 border-t px-6 py-4">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={submitMasivo}>Emitir comprobantes</Button>
-          </div>
+      <Dialog open={Boolean(masivoPreview)} onOpenChange={(open) => !open && setMasivoPreview(null)}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader><DialogTitle>Simulación de factura</DialogTitle><DialogDescription>Revisión previa basada en la cuenta por cobrar. No crea ni envía comprobantes.</DialogDescription></DialogHeader>
+          {masivoPreview && <div className="space-y-3 rounded-lg border bg-white p-6 text-sm text-slate-900"><div className="border-b pb-3"><p className="text-lg font-bold">FACTURA ELECTRÓNICA · {masivoSerie}</p><p>Cliente: {masivoPreview.contrato.cliente.razon_social || masivoPreview.contrato.cliente.nombre_comercial || masivoPreview.contrato.cliente.dueno_nombre}</p><p>RUC: {obtenerRucClienteCuenta(masivoPreview.contrato.cliente)}</p></div><div><p className="font-semibold">Cuota #{masivoPreview.id} · Contrato {masivoPreview.contrato.numero}</p><div className="mt-2 space-y-2">{obtenerDetallesVistaPrevia(masivoPreview).map((detalle, index) => <div key={index} className="flex justify-between gap-4"><span>{detalle.descripcion}</span><span className="whitespace-nowrap">S/ {detalle.importe.toFixed(2)}</span></div>)}</div><p className="mt-2 text-right font-bold">Total estimado: S/ {obtenerDetallesVistaPrevia(masivoPreview).reduce((total, detalle) => total + detalle.importe, 0).toFixed(2)}</p><p className="text-right text-xs text-slate-500">Saldo pendiente: S/ {Number(masivoPreview.monto_pendiente).toFixed(2)}</p></div><p className="border-t pt-3 text-xs text-slate-500">La factura real toma las descripciones de los módulos del contrato y el importe de la cuota. Esta simulación no reserva correlativo ni contacta al facturador.</p></div>}
         </DialogContent>
       </Dialog>
 

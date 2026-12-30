@@ -32,6 +32,11 @@ export async function getCuentasPorCobrarDisponibles(
   return data;
 }
 
+export async function generarFacturaDeCuota(cuotaId: number, serie = "F010"): Promise<ComprobanteResource> {
+  const { data } = await api.post<{ data: ComprobanteResource }>(`cuotas/${cuotaId}/generar-factura`, { serie });
+  return data.data;
+}
+
 export async function crearComprobanteLibre(
   payload: ComprobanteLibrePayload
 ): Promise<ComprobanteResource> {

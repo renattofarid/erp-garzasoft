@@ -172,6 +172,7 @@ export default function InvoicingPage() {
   const [masivoCuotas, setMasivoCuotas] = useState<CuentasPorCobrarResource[]>([]);
   const [masivoCuotasLoading, setMasivoCuotasLoading] = useState(false);
   const [masivoCuotaIds, setMasivoCuotaIds] = useState<number[]>([]);
+  const [masivoBusqueda, setMasivoBusqueda] = useState("");
   const [masivoPreview, setMasivoPreview] = useState<CuentasPorCobrarResource | null>(null);
   const [masivoPreviewPdfUrl, setMasivoPreviewPdfUrl] = useState<string | null>(null);
   const [masivoPreviewLoading, setMasivoPreviewLoading] = useState(false);
@@ -198,8 +199,38 @@ export default function InvoicingPage() {
     },
     [masivoCuotas]
   );
-  const todasLasCuotasSeleccionadas = masivoCuotasDisponibles.length > 0
-    && masivoCuotasDisponibles.every((cuota) => masivoCuotaIds.includes(cuota.id));
+  const masivoCuotasFiltradas = useMemo(() => {
+    const normalizar = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-PE").trim();
+    const consulta = normalizar(masivoBusqueda);
+    if (!consulta) return masivoCuotasDisponibles;
+
+    return masivoCuotasDisponibles.filter((cuota) => {
+      const cliente = cuota.contrato.cliente;
+      const campos = [
+        cliente.razon_social,
+        cliente.nombre_comercial,
+        cliente.nombre_cliente,
+        cliente.dueno_nombre,
+        cliente.ruc,
+        cliente.parent_cliente?.razon_social,
+        cliente.parent_cliente?.nombre_comercial,
+        cliente.parent_cliente?.ruc,
+        String(cliente.id),
+        String(cuota.id),
+        cuota.contrato.numero,
+        cuota.fecha_vencimiento,
+        cuota.situacion,
+        String(cuota.monto_total),
+        String(cuota.monto_pagado),
+        String(cuota.monto_pendiente),
+        Number(cuota.monto_total).toFixed(2),
+        Number(cuota.monto_pendiente).toFixed(2),
+      ];
+      return campos.some((campo) => normalizar(String(campo || "")).includes(consulta));
+    });
+  }, [masivoBusqueda, masivoCuotasDisponibles]);
+  const todasLasCuotasSeleccionadas = masivoCuotasFiltradas.length > 0
+    && masivoCuotasFiltradas.every((cuota) => masivoCuotaIds.includes(cuota.id));
 
   const [comprobantes, setComprobantes] = useState<ComprobanteResource[]>([]);
   const comprobantesRequestVersion = useRef(0);
@@ -1046,14 +1077,15 @@ export default function InvoicingPage() {
           <div className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-8 py-5">
             <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
               <div className="space-y-2"><Label htmlFor="serie-masiva">Serie de factura</Label><Input id="serie-masiva" className="w-32" value={masivoSerie} onChange={(event) => setMasivoSerie(event.target.value.toUpperCase())} /></div>
+              <div className="min-w-[260px] flex-1 space-y-2"><Label htmlFor="buscar-cuota-masiva">Buscar cuotas</Label><div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="buscar-cuota-masiva" className="pl-9" placeholder="Cliente, RUC, cuota, contrato, fecha o monto" value={masivoBusqueda} onChange={(event) => setMasivoBusqueda(event.target.value)} /></div></div>
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm text-muted-foreground">{masivoCuotasDisponibles.length} cuotas sin factura que vencen en los próximos 30 días · {masivoCuotaIds.length} seleccionadas</p>
-                <Button type="button" variant="outline" onClick={() => setMasivoCuotaIds(todasLasCuotasSeleccionadas ? [] : masivoCuotasDisponibles.map((cuota) => cuota.id))} disabled={masivoCuotasLoading || masivoCuotasDisponibles.length === 0}>{todasLasCuotasSeleccionadas ? "Deseleccionar todas" : "Seleccionar todas"}</Button>
+                <p className="text-sm text-muted-foreground">{masivoCuotasFiltradas.length} resultado(s) · {masivoCuotaIds.length} seleccionadas</p>
+                <Button type="button" variant="outline" onClick={() => setMasivoCuotaIds(todasLasCuotasSeleccionadas ? masivoCuotaIds.filter((id) => !masivoCuotasFiltradas.some((cuota) => cuota.id === id)) : [...new Set([...masivoCuotaIds, ...masivoCuotasFiltradas.map((cuota) => cuota.id)])])} disabled={masivoCuotasLoading || masivoCuotasFiltradas.length === 0}>{todasLasCuotasSeleccionadas ? "Deseleccionar resultados" : "Seleccionar resultados"}</Button>
               </div>
             </div>
             {masivoCuotasLoading ? <p className="py-10 text-center text-muted-foreground">Cargando cuentas por cobrar...</p> : (
               <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto md:grid-cols-2 xl:grid-cols-3">
-                {masivoCuotasDisponibles.map((cuota) => {
+                {masivoCuotasFiltradas.map((cuota) => {
                   const cliente = cuota.contrato.cliente;
                   const nombre = cliente.razon_social || cliente.nombre_comercial || cliente.nombre_cliente || cliente.dueno_nombre || `Cliente ${cliente.id}`;
                   return <div key={cuota.id} className="rounded-lg border p-3">

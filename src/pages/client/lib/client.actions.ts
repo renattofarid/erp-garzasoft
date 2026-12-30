@@ -16,6 +16,33 @@ import { api } from "@/lib/config";
 
 const ENDPOINT = "clientes";
 
+const normalizeClientIdentityPart = (value?: string | null) =>
+  (value || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+
+/** Removes repeated representations of the same client from selector data. */
+function removeDuplicateClients(clients: ClientResource[]): ClientResource[] {
+  const seen = new Set<string>();
+
+  const visit = (items: ClientResource[]): ClientResource[] =>
+    items.flatMap((client) => {
+      const ruc = normalizeClientIdentityPart(client.ruc);
+      const name = normalizeClientIdentityPart(
+        client.nombre_comercial || client.razon_social || client.nombre_cliente
+      );
+      const identity = ruc && name ? `${ruc}|${name}` : "";
+
+      if (identity && seen.has(identity)) return [];
+      if (identity) seen.add(identity);
+
+      return [{
+        ...client,
+        hijos_clientes: visit(client.hijos_clientes || []),
+      }];
+    });
+
+  return visit(clients);
+}
+
 export async function getClient({
   params,
 }: getClientProps): Promise<ClientResponse> {
@@ -36,7 +63,7 @@ export async function getAllClients(): Promise<ClientResource[]> {
     },
   };
   const { data } = await api.get<ClientResponse>(ENDPOINT, config);
-  return data.data;
+  return removeDuplicateClients(data.data);
 }
 
 export async function findClientById(id: number): Promise<ClientResourceById> {

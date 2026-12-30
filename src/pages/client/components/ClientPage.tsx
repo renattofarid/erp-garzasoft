@@ -15,6 +15,7 @@ import { successToast, errorToast } from "@/lib/core.function";
 import { ClientColumns } from "./ClientColumns.tsx";
 import DataTablePagination from "@/components/DataTablePagination.tsx";
 import ClientCredentialsDialog from "./ClientCredentialsDialog.tsx";
+import { useClientStore } from "../lib/client.store.ts";
 
 export default function ClientPage() {
   const [page, setPage] = useState(1);
@@ -24,6 +25,7 @@ export default function ClientPage() {
   const [credentialsId, setCredentialsId] = useState<number | null>(null);
 
   const { data, meta, isLoading, refetch } = useClients();
+  const invalidateClientCache = useClientStore((state) => state.invalidateClientCache);
   const rootClients = (data || []).filter(
     (client) => !client.parent_cliente_id
   );
@@ -36,6 +38,7 @@ export default function ClientPage() {
     if (!deleteId) return;
     try {
       await deleteClient(deleteId);
+      invalidateClientCache();
       await refetch();
       successToast("Cliente eliminado correctamente.");
     } catch {

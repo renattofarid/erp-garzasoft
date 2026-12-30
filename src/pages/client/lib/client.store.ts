@@ -24,6 +24,7 @@ interface ClientStore {
   isSubmitting: boolean;
   fetchClients: (params?: Record<string, unknown>) => Promise<void>;
   fetchAllClients: () => Promise<void>;
+  invalidateClientCache: () => void;
   fetchClient: (id: number) => Promise<void>;
   createClient: (data: ClientSchema) => Promise<ClientResource>;
   updateClient: (id: number, data: ClientSchema) => Promise<void>;
@@ -61,6 +62,8 @@ export const useClientStore = create<ClientStore>((set) => ({
       set({ error: "Error al cargar clientes", isLoading: false });
     }
   },
+
+  invalidateClientCache: () => set({ clients: null, allClients: null, client: null }),
 
   fetchClient: async (id: number) => {
     set({ isFinding: true, error: null });

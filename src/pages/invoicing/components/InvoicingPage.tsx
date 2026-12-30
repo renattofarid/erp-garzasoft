@@ -197,6 +197,12 @@ export default function InvoicingPage() {
   const [masivoResultados, setMasivoResultados] = useState<Array<{ cuota: CuentasPorCobrarResource; comprobante?: ComprobanteResource; error?: string }>>([]);
   const [masivoEmitiendo, setMasivoEmitiendo] = useState(false);
   const [masivoSerie, setMasivoSerie] = useState("F010");
+  const masivoCuotasDisponibles = useMemo(
+    () => masivoCuotas.filter((cuota) => !cuota.comprobante && cuota.monto_pendiente > 0 && !cuota.contrato?.no_facturado && !cuota.contrato?.no_facturado_efectivo && /^\d{11}$/.test(obtenerRucClienteCuenta(cuota.contrato?.cliente) || "")),
+    [masivoCuotas]
+  );
+  const todasLasCuotasSeleccionadas = masivoCuotasDisponibles.length > 0
+    && masivoCuotasDisponibles.every((cuota) => masivoCuotaIds.includes(cuota.id));
 
   const [comprobantes, setComprobantes] = useState<ComprobanteResource[]>([]);
   const comprobantesRequestVersion = useRef(0);
@@ -1017,18 +1023,21 @@ export default function InvoicingPage() {
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="flex h-[92vh] w-[96vw] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[96vw]">
-          <DialogHeader>
-            <DialogTitle>Emisión masiva desde cuentas por cobrar</DialogTitle>
+          <DialogHeader className="shrink-0 border-b px-8 pb-5 pt-7">
+            <DialogTitle className="text-2xl">Emisión masiva desde cuentas por cobrar</DialogTitle>
             <DialogDescription>La descripción y el importe se generan desde cada cuota y su contrato.</DialogDescription>
           </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-6 py-4">
-            <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border p-4">
+          <div className="flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto px-8 py-5">
+            <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border p-4">
               <div className="space-y-2"><Label htmlFor="serie-masiva">Serie de factura</Label><Input id="serie-masiva" className="w-32" value={masivoSerie} onChange={(event) => setMasivoSerie(event.target.value.toUpperCase())} /></div>
-              <p className="text-sm text-muted-foreground">Seleccionadas: {masivoCuotaIds.length}. Se excluyen cuentas ya facturadas, sin saldo, sin RUC válido o marcadas “No facturado”.</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-muted-foreground">{masivoCuotasDisponibles.length} cuentas disponibles · {masivoCuotaIds.length} seleccionadas</p>
+                <Button type="button" variant="outline" onClick={() => setMasivoCuotaIds(todasLasCuotasSeleccionadas ? [] : masivoCuotasDisponibles.map((cuota) => cuota.id))} disabled={masivoCuotasLoading || masivoCuotasDisponibles.length === 0}>{todasLasCuotasSeleccionadas ? "Deseleccionar todas" : "Seleccionar todas"}</Button>
+              </div>
             </div>
             {masivoCuotasLoading ? <p className="py-10 text-center text-muted-foreground">Cargando cuentas por cobrar...</p> : (
               <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto md:grid-cols-2 xl:grid-cols-3">
-                {masivoCuotas.filter((cuota) => !cuota.comprobante && cuota.monto_pendiente > 0 && !cuota.contrato?.no_facturado && !cuota.contrato?.no_facturado_efectivo && /^\d{11}$/.test(obtenerRucClienteCuenta(cuota.contrato?.cliente) || "")).map((cuota) => {
+                {masivoCuotasDisponibles.map((cuota) => {
                   const cliente = cuota.contrato.cliente;
                   const nombre = cliente.razon_social || cliente.nombre_comercial || cliente.nombre_cliente || cliente.dueno_nombre || `Cliente ${cliente.id}`;
                   return <div key={cuota.id} className="rounded-lg border p-3">
@@ -1043,7 +1052,7 @@ export default function InvoicingPage() {
             )}
             {masivoResultados.length > 0 && <section className="space-y-2 rounded-lg border p-4"><h3 className="font-semibold">Resultado de emisión</h3>{masivoResultados.map((item) => <div key={item.cuota.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm"><span>Cuota #{item.cuota.id} · Contrato {item.cuota.contrato.numero}: {item.error || item.comprobante?.numero || "Factura creada"}</span>{item.comprobante && <Button size="sm" variant="outline" onClick={() => void verPdfMasivo(item.comprobante!)}><Eye className="mr-2 size-4" />Ver PDF</Button>}</div>)}</section>}
           </div>
-          <div className="flex justify-end gap-2 border-t px-6 py-4"><Button variant="outline" onClick={() => setModalOpen(false)}>Cerrar</Button><Button onClick={() => void submitMasivo()} disabled={masivoEmitiendo || masivoCuotaIds.length === 0}>{masivoEmitiendo ? "Generando facturas..." : `Generar ${masivoCuotaIds.length} factura(s)`}</Button></div>
+          <div className="flex shrink-0 justify-end gap-2 border-t px-8 py-4"><Button variant="outline" onClick={() => setModalOpen(false)}>Cerrar</Button><Button onClick={() => void submitMasivo()} disabled={masivoEmitiendo || masivoCuotaIds.length === 0}>{masivoEmitiendo ? "Generando facturas..." : `Generar ${masivoCuotaIds.length} factura(s)`}</Button></div>
         </DialogContent>
       </Dialog>
 

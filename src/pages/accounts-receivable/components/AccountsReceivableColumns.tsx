@@ -16,6 +16,7 @@ import {
   DollarSign,
   Eye,
   Info,
+  Pencil,
   RefreshCcw,
   Send,
   Trash2,
@@ -183,6 +184,23 @@ export const CuentasPorCobrarColumns = ({
       return (
         <TooltipProvider delayDuration={100} disableHoverableContent>
           <div className="flex items-center gap-1.5">
+            {situacion === "pendiente" && Number(cuota.monto_pagado || 0) === 0 && !comprobante && (
+              <Tooltip disableHoverableContent>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="size-8 rounded-full border-blue-300 text-blue-700 hover:bg-blue-50"
+                    aria-label="Editar monto de cuota pendiente"
+                    onClick={() => onEdit(id)}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">Editar monto pendiente</TooltipContent>
+              </Tooltip>
+            )}
             {/* 1. Registrar Pago (Verde) / Ver Detalles (Azul) */}
             {situacion !== "pagado" ? (
               <Tooltip disableHoverableContent>

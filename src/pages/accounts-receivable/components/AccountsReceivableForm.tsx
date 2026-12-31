@@ -44,6 +44,9 @@ export const CuentasPorCobrarForm = ({
   onRevertPayment,
 }: CuentasPorCobrarFormProps) => {
   const { data: contracts, isLoading } = useAllContracts();
+  const canEditPendingAmount = mode === "update"
+    && defaultValues.situacion === "pendiente"
+    && (defaultValues.pagos_cuota?.length || 0) === 0;
 
   const getComprobanteType = (url?: string | null) => {
     if (!url) return "unknown";
@@ -118,6 +121,7 @@ export const CuentasPorCobrarForm = ({
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 w-full">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-modal rounded-lg">
+          {mode !== "update" && (
           <FormSelect
             control={form.control}
             name="contrato_id"
@@ -132,6 +136,7 @@ export const CuentasPorCobrarForm = ({
               })) || []
             }
           />
+          )}
 
           <FormField
             control={form.control}
@@ -144,6 +149,7 @@ export const CuentasPorCobrarForm = ({
                     type="number"
                     step="0.01"
                     placeholder="0.00"
+                    disabled={mode === "update" && !canEditPendingAmount}
                     {...field}
                     onChange={(e) => field.onChange(Number(e.target.value))}
                   />
@@ -153,6 +159,7 @@ export const CuentasPorCobrarForm = ({
             )}
           />
 
+          {mode !== "update" && <>
           <DatePickerFormField
             control={form.control}
             name="fecha_vencimiento"
@@ -182,7 +189,16 @@ export const CuentasPorCobrarForm = ({
               { label: "Vencido", value: "vencido" },
             ]}
           />
+          </>}
         </div>
+
+        {mode === "update" && (
+          <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+            {canEditPendingAmount
+              ? "Solo puedes modificar el monto de esta cuota pendiente."
+              : "El monto solo se puede editar en cuotas pendientes que no tengan pagos ni factura asociada."}
+          </p>
+        )}
 
       {defaultValues.pagos_cuota &&
   defaultValues.pagos_cuota.length > 0 &&
@@ -297,6 +313,8 @@ export const CuentasPorCobrarForm = ({
               </svg>
               Revertir pago y borrar comprobante
               </Button>
+          ) : mode === "update" && !canEditPendingAmount ? (
+            <Button type="button" variant="outline" onClick={onCancel}>Cerrar</Button>
           ) : (
             <Button
               type="submit"

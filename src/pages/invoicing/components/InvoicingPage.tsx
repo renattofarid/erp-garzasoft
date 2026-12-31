@@ -151,10 +151,14 @@ function obtenerConceptosCuota(cuota: CuentasPorCobrarResource) {
         monto: Number(item.precio),
       };
     });
-  return items.length ? items : [{
-    concepto: `Cuota del contrato ${cuota.contrato.numero} - vencimiento ${cuota.fecha_vencimiento}`,
-    monto: Number(cuota.monto_total),
-  }];
+  const totalConceptos = items.reduce((total, item) => total + item.monto, 0);
+  if (!items.length || Math.abs(totalConceptos - Number(cuota.monto_total)) > 0.01) {
+    return [{
+      concepto: `Cuota del contrato ${cuota.contrato.numero} - vencimiento ${cuota.fecha_vencimiento}`,
+      monto: Number(cuota.monto_total),
+    }];
+  }
+  return items;
 }
 
 export default function InvoicingPage() {

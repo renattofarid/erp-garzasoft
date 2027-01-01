@@ -217,11 +217,14 @@ export default function InvoicingPage() {
         const vencimiento = new Date(`${cuota.fecha_vencimiento}T00:00:00`);
         return !cuota.comprobante
           && cuota.monto_pendiente > 0
-          && vencimiento >= hoy
           && vencimiento <= limite
           && !cuota.contrato?.no_facturado
           && !cuota.contrato?.no_facturado_efectivo
           && /^\d{11}$/.test(obtenerRucClienteCuenta(cuota.contrato?.cliente) || "");
+      }).sort((first, second) => {
+        const dateDifference = new Date(`${first.fecha_vencimiento}T00:00:00`).getTime()
+          - new Date(`${second.fecha_vencimiento}T00:00:00`).getTime();
+        return dateDifference || first.id - second.id;
       });
     },
     [masivoCuotas]
@@ -1149,7 +1152,7 @@ export default function InvoicingPage() {
               <div className="space-y-2"><Label htmlFor="serie-masiva">Serie de factura</Label><Input id="serie-masiva" className="w-32" value={masivoSerie} onChange={(event) => setMasivoSerie(event.target.value.toUpperCase())} /></div>
               <div className="min-w-[260px] flex-1 space-y-2"><Label htmlFor="buscar-cuota-masiva">Buscar cuotas</Label><div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="buscar-cuota-masiva" className="pl-9" placeholder="Cliente, RUC, cuota, contrato, fecha o monto" value={masivoBusqueda} onChange={(event) => setMasivoBusqueda(event.target.value)} /></div></div>
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm text-muted-foreground">{masivoCuotasFiltradas.length} resultado(s) · {masivoCuotaIds.length} seleccionadas</p>
+                <p className="text-sm text-muted-foreground">{masivoCuotasFiltradas.length} cuotas sin factura (vencidas y próximos 30 días) · {masivoCuotaIds.length} seleccionadas</p>
                 <Button type="button" variant="outline" onClick={descargarCuotasExcel} disabled={masivoCuotasLoading || masivoCuotasDisponibles.length === 0}><Download className="mr-2 size-4" />Descargar Excel</Button>
                 <Button type="button" variant="outline" onClick={() => setMasivoCuotaIds(todasLasCuotasSeleccionadas ? masivoCuotaIds.filter((id) => !masivoCuotasFiltradas.some((cuota) => cuota.id === id)) : [...new Set([...masivoCuotaIds, ...masivoCuotasFiltradas.map((cuota) => cuota.id)])])} disabled={masivoCuotasLoading || masivoCuotasFiltradas.length === 0}>{todasLasCuotasSeleccionadas ? "Deseleccionar resultados" : "Seleccionar resultados"}</Button>
               </div>

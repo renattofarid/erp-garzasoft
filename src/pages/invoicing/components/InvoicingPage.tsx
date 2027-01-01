@@ -152,11 +152,23 @@ function obtenerConceptosCuota(cuota: CuentasPorCobrarResource) {
       };
     });
   const totalConceptos = items.reduce((total, item) => total + item.monto, 0);
-  if (!items.length || Math.abs(totalConceptos - Number(cuota.monto_total)) > 0.01) {
+  if (!items.length) {
     return [{
       concepto: `Cuota del contrato ${cuota.contrato.numero} - vencimiento ${cuota.fecha_vencimiento}`,
       monto: Number(cuota.monto_total),
     }];
+  }
+
+  const montoCuota = Math.round(Number(cuota.monto_total) * 100) / 100;
+  if (totalConceptos > 0 && Math.abs(totalConceptos - montoCuota) > 0.01) {
+    let montoAsignado = 0;
+    return items.map((item, index) => {
+      const monto = index === items.length - 1
+        ? Math.round((montoCuota - montoAsignado) * 100) / 100
+        : Math.round((montoCuota * item.monto / totalConceptos) * 100) / 100;
+      montoAsignado += monto;
+      return { ...item, monto };
+    });
   }
   return items;
 }

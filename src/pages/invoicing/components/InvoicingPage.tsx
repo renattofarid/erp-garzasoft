@@ -213,6 +213,7 @@ export default function InvoicingPage() {
       const candidatas = masivoCuotas.filter((cuota) => {
         const vencimiento = new Date(`${cuota.fecha_vencimiento}T00:00:00`);
         return !cuota.comprobante
+          && cuota.situacion === "pendiente"
           && cuota.monto_pendiente > 0
           && vencimiento <= hoy
           && !cuota.contrato?.no_facturado
